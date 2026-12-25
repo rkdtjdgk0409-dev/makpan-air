@@ -1,0 +1,6 @@
+// 웹사이트. `npm run build:web`이 만든 dist-web/을 그대로 올려요.
+{
+  "name": "makpan-air",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist-web" }
+}

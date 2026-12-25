@@ -1,0 +1,8 @@
+// 30분마다 GitHub의 가격 모으기를 부르는 타이머. 밖에서 여는 주소는 만들지 않아요.
+{
+  "name": "makpan-timer",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "triggers": { "crons": ["7,37 * * * *"] }
+}

@@ -1,0 +1,47 @@
+{
+ "status": 200,
+ "data": {
+  "list": [
+   {
+    "event_code": "270105549407",
+    "event_status_code": "00",
+    "transport_detail_name": "세부 퍼시픽항공",
+    "start_city_code": "ICN",
+    "start_city_code2": "CEB",
+    "dep_start_date": "20270105",
+    "dep_start_time": "21:35",
+    "dep_end_date": "20270106",
+    "dep_end_time": "01:30",
+    "arr_pyun": "5J130",
+    "arr_start_date": "20270108",
+    "arr_start_time": "14:50",
+    "arr_end_date": "20270108",
+    "arr_end_time": "20:35",
+    "start_multy_way_cnt": "0",
+    "end_multy_way_cnt": "0",
+    "adult_price": "579000",
+    "res_cnt": "4"
+   },
+   {
+    "event_code": "270223671378",
+    "event_status_code": "05",
+    "transport_detail_name": "트리니티항공",
+    "start_city_code": "ICN",
+    "start_city_code2": "KLO",
+    "dep_start_date": "20270223",
+    "dep_start_time": "09:20",
+    "dep_end_date": "20270223",
+    "dep_end_time": "12:55",
+    "arr_pyun": "TW126",
+    "arr_start_date": "20270226",
+    "arr_start_time": "13:55",
+    "arr_end_date": "20270226",
+    "arr_end_time": "19:05",
+    "start_multy_way_cnt": "0",
+    "end_multy_way_cnt": "0",
+    "adult_price": "649000",
+    "res_cnt": "0"
+   }
+  ]
+ }
+}

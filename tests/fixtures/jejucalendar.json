@@ -1,0 +1,72 @@
+[
+ {
+  "origin": "ICN",
+  "destination": "NRT",
+  "departureDate": "2027-02-02T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 85000.0,
+   "taxesAndFeesAmount": 92200.0
+  },
+  "noFlights": false
+ },
+ {
+  "origin": "ICN",
+  "destination": "NRT",
+  "departureDate": "2027-02-03T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 75000.0,
+   "taxesAndFeesAmount": 92200.0
+  },
+  "noFlights": false
+ },
+ {
+  "origin": "NRT",
+  "destination": "ICN",
+  "departureDate": "2027-02-04T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 114000.0,
+   "taxesAndFeesAmount": 110100.0
+  },
+  "noFlights": false
+ },
+ {
+  "origin": "NRT",
+  "destination": "ICN",
+  "departureDate": "2027-02-05T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 114000.0,
+   "taxesAndFeesAmount": 110100.0
+  },
+  "noFlights": false
+ },
+ {
+  "origin": "NRT",
+  "destination": "ICN",
+  "departureDate": "2027-02-06T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 114000.0,
+   "taxesAndFeesAmount": 110100.0
+  },
+  "noFlights": false
+ },
+ {
+  "origin": "NRT",
+  "destination": "ICN",
+  "departureDate": "2027-02-07T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 89000.0,
+   "taxesAndFeesAmount": 110100.0
+  },
+  "noFlights": false
+ },
+ {
+  "origin": "NRT",
+  "destination": "ICN",
+  "departureDate": "2027-02-08T00:00:00",
+  "lowestFareAmount": {
+   "fareAmount": 334900.0,
+   "taxesAndFeesAmount": 110100.0
+  },
+  "noFlights": false
+ }
+]

@@ -1,0 +1,135 @@
+{
+ "data": {
+  "farLst": [
+   {
+    "fareId": "5021f3b0-bd87-3ca4-a2f4-537cb72b6647",
+    "depFixYn": "Y",
+    "adtTamt": 439900,
+    "dtcmAdtDcAplSaleAmt": 230000,
+    "adtQchrgAmt": 0,
+    "adtFuelExchgAmt": 110400,
+    "adtTaxAmt": 69500,
+    "dtcmAdtIsueFeeAmt": 10000,
+    "itnrLst": [
+     {
+      "depAptCode": "PUS",
+      "arrAptCode": "KIX",
+      "depDate": "20270102",
+      "depTime": "0820",
+      "arrDate": "20270102",
+      "arrTime": "0940",
+      "fltLst": [
+       {
+        "mktAlCd": "7C",
+        "mktAlNm": "제주항공",
+        "availCnt": 1
+       }
+      ]
+     },
+     {
+      "depAptCode": "KIX",
+      "arrAptCode": "PUS",
+      "depDate": "20270104",
+      "depTime": "1915",
+      "arrDate": "20270104",
+      "arrTime": "2040",
+      "fltLst": [
+       {
+        "mktAlCd": "7C",
+        "mktAlNm": "제주항공",
+        "availCnt": 1
+       }
+      ]
+     }
+    ],
+    "minDepNop": 1
+   },
+   {
+    "fareId": "00c6c429-3298-3c57-ada9-7307d461c25d",
+    "depFixYn": "N",
+    "adtTamt": 347000,
+    "dtcmAdtDcAplSaleAmt": 300900,
+    "adtQchrgAmt": 0,
+    "adtFuelExchgAmt": 0,
+    "adtTaxAmt": 47000,
+    "dtcmAdtIsueFeeAmt": 10000,
+    "itnrLst": [
+     {
+      "depAptCode": "PUS",
+      "arrAptCode": "KOJ",
+      "depDate": "20270103",
+      "depTime": "1555",
+      "arrDate": "20270103",
+      "arrTime": "1715",
+      "fltLst": [
+       {
+        "mktAlCd": "BX",
+        "mktAlNm": "에어부산",
+        "availCnt": 3
+       }
+      ]
+     },
+     {
+      "depAptCode": "KOJ",
+      "arrAptCode": "PUS",
+      "depDate": "20270106",
+      "depTime": "1835",
+      "arrDate": "20270106",
+      "arrTime": "1940",
+      "fltLst": [
+       {
+        "mktAlCd": "BX",
+        "mktAlNm": "에어부산",
+        "availCnt": 3
+       }
+      ]
+     }
+    ],
+    "minDepNop": 1
+   },
+   {
+    "fareId": "25748399-1223-3b0a-aee0-2a8f1b8b2c1a",
+    "depFixYn": "N",
+    "adtTamt": 361000,
+    "dtcmAdtDcAplSaleAmt": 200000,
+    "adtQchrgAmt": 0,
+    "adtFuelExchgAmt": 110400,
+    "adtTaxAmt": 70600,
+    "dtcmAdtIsueFeeAmt": 10000,
+    "itnrLst": [
+     {
+      "depAptCode": "PUS",
+      "arrAptCode": "KIX",
+      "depDate": "20270103",
+      "depTime": "1700",
+      "arrDate": "20270103",
+      "arrTime": "1815",
+      "fltLst": [
+       {
+        "mktAlCd": "7C",
+        "mktAlNm": "제주항공",
+        "availCnt": 4
+       }
+      ]
+     },
+     {
+      "depAptCode": "KIX",
+      "arrAptCode": "PUS",
+      "depDate": "20270106",
+      "depTime": "1040",
+      "arrDate": "20270106",
+      "arrTime": "1210",
+      "fltLst": [
+       {
+        "mktAlCd": "7C",
+        "mktAlNm": "제주항공",
+        "availCnt": 4
+       }
+      ]
+     }
+    ],
+    "minDepNop": 2
+   }
+  ]
+ }
+}

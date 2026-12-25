@@ -1,0 +1,88 @@
+[
+ {
+  "legs": [
+   {
+    "origin": "ICN",
+    "destination": "KIX",
+    "departDate": "2027-01-01",
+    "departTime": "18:50",
+    "arriveDate": "2027-01-01",
+    "arriveTime": "20:40",
+    "isDirect": true,
+    "segments": [
+     {
+      "airlineCode": "RS",
+      "airlineName": "에어서울",
+      "flightNumber": "0379"
+     }
+    ]
+   },
+   {
+    "origin": "KIX",
+    "destination": "ICN",
+    "departDate": "2027-01-06",
+    "departTime": "10:00",
+    "arriveDate": "2027-01-06",
+    "arriveTime": "11:55",
+    "isDirect": true,
+    "segments": [
+     {
+      "airlineCode": "RS",
+      "airlineName": "에어서울",
+      "flightNumber": "0302"
+     }
+    ]
+   }
+  ],
+  "price": {
+   "currency": "KRW",
+   "total": 307500
+  },
+  "seatCount": 7,
+  "reservationUrl": "https://air-web.myrealtrip.com/schedule/231",
+  "searchUrl": "https://air-web.myrealtrip.com/results?trip=A.ICN.A.KIX.2027-01-01%2FA.KIX.A.ICN.2027-01-06&adult=1&cabins=ECONOMY&tripType=ROUND_TRIP&airlines=RS&utm_source=mcp-servers&utm_medium=ai"
+ },
+ {
+  "legs": [
+   {
+    "origin": "ICN",
+    "destination": "KIX",
+    "departDate": "2027-01-01",
+    "departTime": "21:00",
+    "arriveDate": "2027-01-01",
+    "arriveTime": "22:45",
+    "isDirect": true,
+    "segments": [
+     {
+      "airlineCode": "KE",
+      "airlineName": "대한항공",
+      "flightNumber": "0739"
+     }
+    ]
+   },
+   {
+    "origin": "KIX",
+    "destination": "ICN",
+    "departDate": "2027-01-06",
+    "departTime": "09:50",
+    "arriveDate": "2027-01-06",
+    "arriveTime": "11:55",
+    "isDirect": true,
+    "segments": [
+     {
+      "airlineCode": "7C",
+      "airlineName": "제주항공",
+      "flightNumber": "1302"
+     }
+    ]
+   }
+  ],
+  "price": {
+   "currency": "KRW",
+   "total": 326000
+  },
+  "seatCount": 9,
+  "reservationUrl": "https://air-web.myrealtrip.com/schedule/231",
+  "searchUrl": "https://air-web.myrealtrip.com/results?trip=A.ICN.A.KIX.2027-01-01%2FA.KIX.A.ICN.2027-01-06&adult=1&cabins=ECONOMY&tripType=ROUND_TRIP&airlines=KE&utm_source=mcp-servers&utm_medium=ai"
+ }
+]

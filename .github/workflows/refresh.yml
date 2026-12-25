@@ -1,0 +1,94 @@
+# 가격을 새로 모아 웹사이트에 올려요. 30분마다 Cloudflare 타이머(cron/)가 부르고, GitHub 예약은 타이머가 멈췄을 때를 위한 예비예요.
+name: 가격 새로 모으기
+run-name: 가격 새로 모으기 (${{ inputs.from || 'schedule' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 타이머가 부를 때는 timer
+        default: manual
+  schedule:
+    - cron: '47 */3 * * *'
+
+# 두 번이 겹쳐 모으지 않게, 뒤에 부른 것은 기다려요.
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    # 비공개 저장소의 무료 시간(월 2,000분)은 30분마다 돌리면 며칠 만에 끝나요. 비공개일 때는 손으로 부른 실행만 돌아요.
+    if: inputs.from == 'manual' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # 값이 아니라 있는지만 담아요. 열쇠는 그것을 쓰는 단계에만 넘겨요.
+      SITE_READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      TIMER_READY: ${{ secrets.DISPATCH_TOKEN != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 지난번에 모은 가격. 없으면 처음부터 모아요.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            data/deals.json.gz
+            data/fares.json.gz
+            data/refresh.json
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
+
+      - name: 하나투어, 온라인투어
+        id: fast
+        run: node server/refresh.ts hanatour onlinetour
+      - name: 사이트 만들기
+        if: steps.fast.outputs.publish == 'true'
+        run: npm run build:web
+      - name: 사이트에 올리기
+        if: steps.fast.outputs.publish == 'true' && env.SITE_READY == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: 땡처리닷컴, 노랑풍선, 일반 항공권
+        id: rest
+        run: node server/refresh.ts ttang ybtour myrealtrip jejudotcom jejuair kiwi
+      - name: 사이트 만들기
+        if: steps.rest.outputs.publish == 'true'
+        run: npm run build:web
+      - name: 사이트에 올리기
+        if: steps.rest.outputs.publish == 'true' && env.SITE_READY == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('data/deals.json.gz') != ''
+        with:
+          path: |
+            data/deals.json.gz
+            data/fares.json.gz
+            data/refresh.json
+          key: prices-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # 손으로 실행(Run workflow)했을 때만 30분 타이머를 설치해요. DISPATCH_TOKEN은 이 저장소의 작업을 부르는 데만 써요.
+      - name: 타이머 설치
+        if: inputs.from == 'manual' && env.TIMER_READY == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+        run: |
+          (umask 077 && jq -n '{GH_TOKEN: env.DISPATCH_TOKEN}' > "$RUNNER_TEMP/timer.json")
+          npx --yes wrangler@4 deploy --config cron/wrangler.jsonc --var "REPO:$GITHUB_REPOSITORY" --secrets-file "$RUNNER_TEMP/timer.json"
+          rm "$RUNNER_TEMP/timer.json"

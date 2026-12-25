@@ -1,0 +1,32 @@
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+
+/** 올려 둔 웹사이트 주소. 주소가 바뀌면 여기만 고쳐요. */
+const SITE = 'https://makpan-air.makpanhub.workers.dev/';
+
+/** 구글에 나올 제목과 설명, 아이콘, 주소, robots.txt와 사이트맵을 넣어요. 화면 확대를 끄는 것은 토스 심사 기준이라 웹사이트에서는 다시 켜요. */
+const website: Plugin = {
+  name: 'website',
+  transformIndexHtml: (html) => html
+    .replace(/\s*(<!--.*?-->|<meta name="claude:search"[^>]*>)/g, '')
+    .replace(', maximum-scale=1, user-scalable=no', '')
+    .replace(/<title>.*<\/title>/, `<title>막판항공권 | 여행사 땡처리 항공권 가격 비교</title>
+    <meta name="description" content="여러 여행사의 땡처리 항공권을 모아 같은 날짜의 일반 항공권과 가격을 비교해요. 예산을 정하면 다녀올 수 있는 도시와 1인 왕복 최저가가 나와요." />
+    <link rel="canonical" href="${SITE}" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />`),
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n` });
+    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}</loc></url>\n</urlset>\n` });
+  },
+};
+
+// `preview` 모드는 서버 없이 열어 볼 수 있는 HTML 한 장을, `web` 모드는 토스 밖에서 여는 웹사이트를 만들어요.
+// 앱과 웹사이트에서는 스티커를 파일로 두어서 화면에 보이는 도시 그림만 받아요.
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), ...(mode === 'preview' ? [viteSingleFile()] : mode === 'web' ? [website] : [])],
+  publicDir: mode === 'web' && 'web',
+  build: mode === 'preview' ? { outDir: 'dist-preview' } : { outDir: mode === 'web' ? 'dist-web' : 'dist', assetsInlineLimit: 0 },
+  server: { proxy: { '/api': 'http://localhost:8787' } },
+}));

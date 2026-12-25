@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import type { Deal, Hit, Overview, Query, SearchResponse } from '../shared/types.ts';
+import { toParams } from '../shared/query.ts';
+
+interface Api { search: SearchResponse; overview: Overview; deals: Hit[] }
+/** deals는 표 번호로, 나머지는 검색 조건으로 물어봐요. */
+type Ask<K> = K extends 'deals' ? string[] : Query;
+const params = (ask: Query | string[]) => (Array.isArray(ask) ? new URLSearchParams(ask.map((id) => ['id', id])) : toParams(ask));
+const BASE = import.meta.env.VITE_API_BASE ?? '';
+const KEEP = 5 * 60_000;
+const cache = new Map<string, { at: number; data: unknown }>();
+
+/** 서버 주소 없이 만든 파일(미리보기, 테스트용 번들, 웹사이트)은 수집해 둔 스냅샷에서 찾아요. 표가 만 개가 넘어서 압축해 넣고 처음 한 번만 풀어요. */
+let snapshot: Promise<Deal[]> | undefined;
+async function unpack(): Promise<Deal[]> {
+  let bytes: Uint8Array<ArrayBuffer>;
+  if (import.meta.env.MODE === 'web') {
+    // 웹사이트는 압축 파일을 그대로 받아요. 구글은 파일마다 앞의 2MB만 읽는데, 글자로 바꿔 넣으면 그보다 커져요.
+    const res = await fetch((await import('../data/deals.json.gz?url')).default);
+    if (!res.ok) throw new Error(`deals failed: ${res.status}`);
+    bytes = new Uint8Array(await res.arrayBuffer());
+    // 서버가 압축을 풀라고 알려 주면 브라우저가 이미 풀어 놔요.
+    if (bytes[0] !== 0x1f) return JSON.parse(new TextDecoder().decode(bytes)).deals;
+  } else {
+    // 글자마다 함수를 부르는 Uint8Array.from은 느린 휴대폰에서 0.5초 넘게 걸려요.
+    const raw = atob((await import('../data/deals.json.gz?url&inline')).default.split(',')[1]);
+    bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  }
+  return (await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()).deals;
+}
+
+export type Check = { state: 'ok'; price: number; seats?: number; collectedAt: string } | { state: 'gone' | 'unknown' };
+
+/** 검색 서버가 있으면 표를 열 때 파는 곳에 지금 값을 다시 물어요. 물어보는 동안은 'asking'이에요. */
+export function useCheck(id: string, on?: boolean) {
+  const live = !(import.meta.env.PROD && !import.meta.env.VITE_API_BASE) && !!on;
+  const [got, set] = useState<{ id: string; check: Check }>();
+  useEffect(() => {
+    if (!live) return;
+    const c = new AbortController();
+    fetch(`${BASE}/api/check?${params([id])}`, { signal: c.signal }).then((r) => (r.ok ? r.json() : { state: 'unknown' }))
+      .then((check: Check) => set({ id, check }), () => { if (!c.signal.aborted) set({ id, check: { state: 'unknown' } }); });
+    return () => c.abort();
+  }, [id, live]);
+  return !live ? undefined : got?.id === id ? got.check : 'asking';
+}
+
+async function load<K extends keyof Api>(path: K, ask: Ask<K>, signal: AbortSignal): Promise<Api[K]> {
+  if (import.meta.env.PROD && !import.meta.env.VITE_API_BASE) {
+    const [{ byId, search, overview }, { observedRegular }, { todayKST }, deals] = await Promise.all([
+      import('../shared/search.ts'), import('../shared/observed.ts'), import('../shared/dates.ts'), snapshot ??= unpack().catch((e) => { snapshot = undefined; throw e; }),
+    ]);
+    const today = todayKST(), regular = observedRegular(), q = ask as Query;
+    const all: Api = {
+      get search() { return { hits: search(deals, q, today), regular, sources: [] }; },
+      get overview() { return overview(deals, q, today, regular); },
+      get deals() { return byId(deals, ask as string[], today); },
+    };
+    return all[path];
+  }
+  const res = await fetch(`${BASE}/api/${path}?${params(ask)}`, { signal });
+  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  return res.json();
+}
+
+/** 한 번 받은 조건은 바로 보여 주고, 5분이 지났으면 뒤에서 새로 받아요. 그래서 뒤로 가면 보던 목록이 바로 떠요. */
+export function useApi<K extends keyof Api>(path: K, ask: Ask<K>) {
+  const key = `${path}?${params(ask)}`;
+  const [, redraw] = useState(0);
+  const [failed, setFailed] = useState('');
+  const kept = cache.get(key);
+  const old = !kept || Date.now() - kept.at > KEEP;
+  useEffect(() => {
+    if (!old || failed === key) return;
+    const c = new AbortController();
+    load(path, ask, c.signal).then(
+      (d) => { cache.set(key, { at: Date.now(), data: d }); redraw((n) => n + 1); },
+      () => { if (!c.signal.aborted) setFailed(key); },
+    );
+    return () => c.abort();
+  }, [key, failed, old]);
+  return { data: kept?.data as Api[K] | undefined, failed: !kept && failed === key, retry: () => setFailed('') };
+}

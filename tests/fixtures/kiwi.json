@@ -1,0 +1,123 @@
+[
+ {
+  "price": 291213.0006,
+  "bookingUrl": "https://kiwi.com/u/vxwbpb5msh",
+  "baggage": {
+   "personalItem": 1,
+   "cabinBag": 1,
+   "checkedBag": 0
+  },
+  "outbound": {
+   "from": "ICN",
+   "to": "KIX",
+   "departureTime": "2027-01-01T20:20:00",
+   "arrivalTime": "2027-01-01T22:10:00",
+   "stops": 0,
+   "segments": [
+    {
+     "carrier": "TW",
+     "carrierName": "Tway Airlines",
+     "flightNumber": "TW307"
+    }
+   ]
+  },
+  "inbound": {
+   "from": "KIX",
+   "to": "ICN",
+   "departureTime": "2027-01-06T07:40:00",
+   "arrivalTime": "2027-01-06T09:45:00",
+   "stops": 0,
+   "segments": [
+    {
+     "carrier": "MM",
+     "carrierName": "Peach Aviation",
+     "flightNumber": "MM701"
+    }
+   ]
+  }
+ },
+ {
+  "price": 302542.0,
+  "bookingUrl": "https://kiwi.com/u/f2twq5njwx",
+  "baggage": {
+   "personalItem": 1,
+   "cabinBag": 1,
+   "checkedBag": 0
+  },
+  "outbound": {
+   "from": "ICN",
+   "to": "KIX",
+   "departureTime": "2027-01-01T20:20:00",
+   "arrivalTime": "2027-01-01T22:10:00",
+   "stops": 0,
+   "segments": [
+    {
+     "carrier": "TW",
+     "carrierName": "Tway Airlines",
+     "flightNumber": "TW307"
+    }
+   ]
+  },
+  "inbound": {
+   "from": "KIX",
+   "to": "ICN",
+   "departureTime": "2027-01-06T11:45:00",
+   "arrivalTime": "2027-01-06T13:50:00",
+   "stops": 0,
+   "segments": [
+    {
+     "carrier": "MM",
+     "carrierName": "Peach Aviation",
+     "flightNumber": "MM705"
+    }
+   ]
+  }
+ },
+ {
+  "price": 828486.9996,
+  "bookingUrl": "https://kiwi.com/u/kr6nnmdhzt",
+  "baggage": {
+   "personalItem": 1,
+   "cabinBag": 1,
+   "checkedBag": 0
+  },
+  "outbound": {
+   "from": "ICN",
+   "to": "CDG",
+   "departureTime": "2026-12-29T23:05:00",
+   "arrivalTime": "2026-12-30T08:10:00",
+   "stops": 1,
+   "segments": [
+    {
+     "carrier": "KL",
+     "carrierName": "KLM Royal Dutch Airlines",
+     "flightNumber": "KL856"
+    },
+    {
+     "carrier": "KL",
+     "carrierName": "KLM Royal Dutch Airlines",
+     "flightNumber": "KL1401"
+    }
+   ]
+  },
+  "inbound": {
+   "from": "CDG",
+   "to": "ICN",
+   "departureTime": "2027-01-05T12:30:00",
+   "arrivalTime": "2027-01-06T16:55:00",
+   "stops": 1,
+   "segments": [
+    {
+     "carrier": "KL",
+     "carrierName": "KLM Royal Dutch Airlines",
+     "flightNumber": "KL2012"
+    },
+    {
+     "carrier": "KL",
+     "carrierName": "KLM Royal Dutch Airlines",
+     "flightNumber": "KL855"
+    }
+   ]
+  }
+ }
+]
