@@ -43,14 +43,18 @@ export const IDS = Object.keys(COLLECTORS) as SourceId[];
 /** 지난 결과에서 한 판매처 몫만 골라요. */
 export const partOf = (old: Snapshot, id: SourceId): Part => ({ deals: old.deals.filter((d) => d.source === id), status: old.sources.find((s) => s.id === id) });
 
+/** 일부만 읽히면 빈 답이 아니어도 표가 확 줄어요. 땡처리닷컴은 절반만 읽힌 적이 있어 더 엄하게 봐요(평소에는 10% 안팎으로만 달라져요). */
+const KEEP: Partial<Record<SourceId, number>> = { ttang: 0.6 };
+export const shrunk = (id: SourceId, before: number, now: number) => before > 100 && now < before * (KEEP[id] ?? 0.3);
+
 /** 한 판매처를 새로 모아요. 실패하면 지난 표 중 하루가 안 된 것을 남겨요. */
 export async function collectOne(id: SourceId, known: Deal[], last: Part): Promise<Part & { status: SourceStatus }> {
   try {
     const deals = [...new Map((await COLLECTORS[id]!(known)).filter((d) => isKorea(d.from)).map((d) => [d.id, d])).values()];
     if (!deals.length) throw new Error('목록이 비어 있어요. 사이트 구조가 바뀌었는지 확인하세요.');
-    // 일부만 읽히면 빈 답이 아니어도 표가 확 줄어요. 지난 표가 아직 하루가 안 됐으면 그쪽을 믿어요.
+    // 확 줄었는데 지난 표가 아직 하루가 안 됐으면 그쪽을 믿어요.
     const before = last.status?.count ?? 0;
-    if (before > 100 && deals.length < before * 0.3 && fresh(last.deals).length) throw new Error(`새 목록이 ${deals.length}개뿐이라 지난 목록(${before}개)을 그대로 둬요.`);
+    if (shrunk(id, before, deals.length) && fresh(last.deals).length) throw new Error(`새 목록이 ${deals.length}개뿐이라 지난 목록(${before}개)을 그대로 둬요.`);
     return { deals, status: { id, ok: true, count: deals.length, collectedAt: new Date().toISOString() } };
   } catch (e) {
     const deals = fresh(last.deals);

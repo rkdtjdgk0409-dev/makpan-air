@@ -81,7 +81,9 @@ export async function collectTtang(): Promise<Deal[]> {
     }
   }
   seen = groups;
-  const { found } = await askAll([...groups.values()], askDates);
+  const { found, failed } = await askAll([...groups.values()], askDates);
+  // 표가 줄었을 때 원인을 실행 기록에서 볼 수 있게 해요.
+  console.log(`땡처리닷컴: 묶음 ${groups.size}개 중 답 없음 ${failed.length}개, 날짜 없음 ${found.filter((d) => !d.length).length}개`);
   return found.flat();
 }
 

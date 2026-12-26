@@ -7,7 +7,7 @@ import type { Deal, SourceId, SourceStatus } from '../shared/types.ts';
 
 process.env.COLLECTOR_GAP_MS = '0';
 const DIR = process.env.DATA_DIR = mkdtempSync(`${tmpdir()}/refresh-`);
-const { collectOne, collectDue, due, IDS } = await import('../server/store.ts');
+const { collectOne, collectDue, due, IDS, shrunk } = await import('../server/store.ts');
 const { default: timer } = await import('../cron/worker.ts');
 
 const fixture = readFileSync(new URL('fixtures/onlinetour.json', import.meta.url), 'utf8');
@@ -78,4 +78,12 @@ test('타이머는 저장소의 작업을 부르고, 거절당하면 알린다',
     status = 401;
     await assert.rejects(timer.scheduled(undefined, env), /401/);
   } finally { globalThis.fetch = real; }
+});
+
+test('땡처리닷컴은 절반만 읽혀도 지난 목록을 두고, 다른 곳은 30% 아래일 때만 둔다', () => {
+  assert.equal(shrunk('ttang', 15800, 7450), true);
+  assert.equal(shrunk('ttang', 15800, 15400), false);
+  assert.equal(shrunk('myrealtrip', 912, 484), false);
+  assert.equal(shrunk('myrealtrip', 912, 200), true);
+  assert.equal(shrunk('ttang', 80, 1), false);
 });
