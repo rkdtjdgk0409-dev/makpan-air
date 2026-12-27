@@ -68,7 +68,7 @@ export function Detail({ view: { hit: listed, q, regular }, today, saved, save }
       </header>
 
       {state && state !== 'unknown' && (
-        <p className={state === 'gone' || hit.price !== listed.price ? 'live news' : 'live'} role="status">
+        <p className={state === 'gone' || hit.price !== listed.price ? 'asked news' : 'asked'} role="status">
           {state === 'asking' ? `${src.name}에 지금 값을 다시 묻고 있어요`
             : state === 'gone' ? `방금 확인하니 ${src.name}에 이 표가 안 보여요. 마감됐을 수 있어요`
             : hit.price === listed.price ? `방금 ${src.name}에서 다시 확인한 값이에요`
