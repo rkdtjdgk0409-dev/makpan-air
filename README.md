@@ -23,7 +23,7 @@ npm run stickers       # 스티커 그림 다시 만들기 (src/stickers/)
 
 1. API 서버를 HTTPS로 배포하고, `ALLOWED_ORIGINS`에 `https://makpan-air.apps.tossmini.com,https://makpan-air.private-apps.tossmini.com`을 넣어요. 앞은 출시한 앱, 뒤는 QR로 여는 테스트의 [주소](https://techchat-apps-in-toss.toss.im/t/webview-storage-cors/4673)예요.
 2. 콘솔에 앱을 등록할 때 appName을 `makpan-air`로, 앱 이름을 `막판항공권`으로 적어요. appName은 등록한 뒤에 바꿀 수 없어요. 다른 이름을 쓰려면 등록하기 전에 `apps-in-toss.config.ts`의 `appName`과 `index.html`, `src/App.tsx`의 이름을 함께 바꿔요. 로고와 콘솔에 넣을 글은 `store/`에 있어요.
-3. `VITE_API_BASE=https://내-서버 npm run build`로 만든 `makpan-air.ait`를 콘솔에 올려요. 주소를 빼고 만들면 수집해 둔 표가 파일에 담겨서 서버 없이도 열리지만, 가격이 바뀌지 않으니 테스트에만 써요. 하루가 지나면 화면에 언제 가격인지 나와요.
+3. `npm run build`로 만든 `makpan-air.ait`를 콘솔에 올려요. 앱은 열 때마다 웹사이트의 최신 표(`deals.json.gz`)를 받아서, 가격을 바꾸려고 새로 올릴 필요는 없어요. 웹사이트 주소가 바뀌면 `vite.config.ts`의 `SITE`를 고치고 새로 올려요. 검색 서버를 쓸 때만 `VITE_API_BASE=https://내-서버`를 붙여요.
 4. 검토를 요청하려면 토스 앱에서 QR로 한 번은 열어 봐야 해요. 이때 저장하기, 보내기, 파는 곳으로 나가기를 눌러 봐요. 이 세 가지는 토스 SDK를 써서 브라우저로는 다 확인할 수 없어요. 보낸 링크(`intoss://`)는 출시한 뒤에만 열려요.
 5. 출시한 다음 날부터 콘솔의 [핵심 지표](https://developers-apps-in-toss.toss.im/guide/analytics/conversion-metrics)에서 `open_seller`(파는 곳으로 나간 횟수) 이벤트를 전환 지표로 골라요. 토스는 전환율과 다시 찾아온 비율을 보고 [추천할 앱](https://developers-apps-in-toss.toss.im/guide/exposure)을 정해요.
 6. 콘솔의 앱 출시 화면 위쪽 배너에 있는 [마케팅 키트](https://toss.im/apps-in-toss/blog/update-26-11-18)로 Threads에 올릴 소개 글과 화면 사진을 만들 수 있어요.

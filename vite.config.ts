@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 /** 올려 둔 웹사이트 주소. 주소가 바뀌면 여기만 고쳐요. */
@@ -17,6 +18,8 @@ const website: Plugin = {
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />`),
   generateBundle() {
+    // 토스 앱이 받아 가는 최신 표. 이름이 바뀌지 않게 한 벌 더 둬요(다른 주소에서 받게 하는 것은 web/_headers).
+    this.emitFile({ type: 'asset', fileName: 'deals.json.gz', source: readFileSync('data/deals.json.gz') });
     this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n` });
     this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}</loc></url>\n</urlset>\n` });
   },
@@ -28,5 +31,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'preview' ? [viteSingleFile()] : mode === 'web' ? [website] : [])],
   publicDir: mode === 'web' && 'web',
   build: mode === 'preview' ? { outDir: 'dist-preview' } : { outDir: mode === 'web' ? 'dist-web' : 'dist', assetsInlineLimit: 0 },
+  define: { __SITE__: JSON.stringify(SITE) },
   server: { proxy: { '/api': 'http://localhost:8787' } },
 }));

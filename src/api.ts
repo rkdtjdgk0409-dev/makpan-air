@@ -6,17 +6,19 @@ interface Api { search: SearchResponse; overview: Overview; deals: Hit[] }
 /** deals는 표 번호로, 나머지는 검색 조건으로 물어봐요. */
 type Ask<K> = K extends 'deals' ? string[] : Query;
 const params = (ask: Query | string[]) => (Array.isArray(ask) ? new URLSearchParams(ask.map((id) => ['id', id])) : toParams(ask));
+/** 올려 둔 웹사이트 주소(vite.config.ts의 SITE). */
+declare const __SITE__: string;
 const BASE = import.meta.env.VITE_API_BASE ?? '';
 const KEEP = 5 * 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
 
-/** 서버 주소 없이 만든 파일(미리보기, 테스트용 번들, 웹사이트)은 수집해 둔 스냅샷에서 찾아요. 표가 만 개가 넘어서 압축해 넣고 처음 한 번만 풀어요. */
+/** 서버 주소 없이 만들면 압축한 표 파일에서 찾아요. 웹사이트는 함께 올린 파일을, 토스 앱은 웹사이트의 최신 파일을 받고, 미리보기만 파일에 담아요. 표가 만 개가 넘어서 압축해 넣고 처음 한 번만 풀어요. */
 let snapshot: Promise<Deal[]> | undefined;
 async function unpack(): Promise<Deal[]> {
   let bytes: Uint8Array<ArrayBuffer>;
-  if (import.meta.env.MODE === 'web') {
+  if (import.meta.env.MODE !== 'preview') {
     // 웹사이트는 압축 파일을 그대로 받아요. 구글은 파일마다 앞의 2MB만 읽는데, 글자로 바꿔 넣으면 그보다 커져요.
-    const res = await fetch((await import('../data/deals.json.gz?url')).default);
+    const res = await fetch(import.meta.env.MODE === 'web' ? (await import('../data/deals.json.gz?url')).default : `${__SITE__}deals.json.gz`);
     if (!res.ok) throw new Error(`deals failed: ${res.status}`);
     bytes = new Uint8Array(await res.arrayBuffer());
     // 서버가 압축을 풀라고 알려 주면 브라우저가 이미 풀어 놔요.
