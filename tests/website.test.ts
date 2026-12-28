@@ -15,6 +15,12 @@ test('웹사이트에는 검색에 나올 제목과 설명이 있고, 화면을 
   assert.doesNotMatch(html, /user-scalable|maximum-scale|claude:|<!--/);
 });
 
+test('첫 HTML에 자바스크립트 없이 읽을 수 있는 제목과 본문이 있다', () => {
+  const root = /<div id="root">(.+)<\/div>/.exec(website().transformIndexHtml!(readFileSync('index.html', 'utf8')))?.[1] ?? '';
+  assert.match(root, /<h1>.*땡처리 항공권.*<\/h1>/);
+  assert.ok(root.replace(/<[^>]+>/g, '').length > 400);
+});
+
 test('robots.txt와 사이트맵은 canonical과 같은 주소를 가리킨다', () => {
   const site = website(), files: Record<string, string> = {};
   site.generateBundle!.call({ emitFile: (f) => { files[f.fileName] = f.source; } });

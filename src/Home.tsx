@@ -2,6 +2,7 @@ import { useId, type CSSProperties } from 'react';
 import type { Hit, Overview, Query, RegularFare } from '../shared/types.ts';
 import { cityOf, fromLabel, toLabel } from '../shared/places.ts';
 import { addDays } from '../shared/dates.ts';
+import { INTRO, TERMS } from './about.ts';
 import { inBudget, priceRange, showcase } from './budget.ts';
 import { dateLabel, man, outdated, passengerLabel, seenAt } from './format.ts';
 import { PicksLink } from './Picks.tsx';
@@ -125,16 +126,16 @@ export function Home(p: Props) {
 
       {info && <Shelf {...p} info={info} />}
 
+      {import.meta.env.MODE === 'web' && (
+        <section className="part note">
+          <h2>{INTRO.title}</h2>
+          {INTRO.text.map((t) => <p key={t}>{t}</p>)}
+        </section>
+      )}
       <section className="part note">
-        <h2>싼 이유와 조건</h2>
-        <p>땡처리 표는 여행사가 단체로 미리 잡아 둔 좌석이거나, 출발이 가까워졌는데 남은 좌석이에요. 일반 항공권으로 적힌 표는 누구에게나 파는 보통 표 중에서 싼 것이에요.</p>
-        <ul>
-          <li>‘일반보다 싸요’는 마이리얼트립과 Kiwi.com, 제주항공에서 본 같은 날짜의 최저가와 견준 말이에요. 예약할 때는 달라질 수 있어요.</li>
-          <li>출발 미확정 표는 인원이 모여야 떠나요. 출발이 확정된 뒤에 결제해요.</li>
-          <li>환불이나 일정 변경이 안 되는 표가 많아요.</li>
-          <li>~가 붙은 가격은 최저가라서, 고른 날짜에 따라 더 비쌀 수 있어요.</li>
-          <li>예약과 결제는 표를 파는 곳에서 해요.</li>
-        </ul>
+        <h2>{TERMS.title}</h2>
+        {TERMS.text.map((t) => <p key={t}>{t}</p>)}
+        <ul>{TERMS.list?.map((t) => <li key={t}>{t}</li>)}</ul>
         {info?.collectedAt && <p className="seen">{seenAt(info.collectedAt)}에 확인한 가격이에요.</p>}
       </section>
     </main>
