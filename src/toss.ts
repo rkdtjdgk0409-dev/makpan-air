@@ -38,6 +38,28 @@ export async function adoptLink() {
   if (params) history.replaceState(null, '', `?${params}`);
 }
 
+/** 이 앱의 화면(params)을 여는 링크. 토스 밖에서는 url이에요. */
+export async function appLink(url: string, params = '') {
+  if (!sdk) return url;
+  const { Share } = await sdk();
+  // 토스에서 열린 주소는 맨 앞이 앱 이름이에요(앱이름.apps.tossmini.com).
+  return Share.createLink({ path: `intoss://${location.hostname.split('.')[0]}${params}` });
+}
+
+/** PNG(data: 주소)를 휴대폰에 저장해요. 화면에 보여 줄 결과를 돌려줘요. */
+export async function saveImage(png: string, fileName: string) {
+  try {
+    if (sdk) {
+      const { File } = await sdk();
+      if (!File.saveBase64.isSupported()) return '토스 앱을 업데이트하면 저장할 수 있어요';
+      await File.saveBase64({ data: png.split(',')[1], fileName, mimeType: 'image/png' });
+    } else {
+      Object.assign(document.createElement('a'), { href: png, download: fileName }).click();
+    }
+    return '저장했어요';
+  } catch { return '저장하지 못했어요'; }
+}
+
 /**
  * 글과 링크를 보내요. 토스에서는 이 앱의 같은 화면(params)을 여는 링크를, 밖에서는 url을 붙여요.
  * 공유 창이 없는 곳에서는 복사하고, 그 결과를 돌려줘요.
@@ -46,8 +68,7 @@ export async function send(text: string, params: string, url: string) {
   if (sdk) {
     try {
       const { Share } = await sdk();
-      // 토스에서 열린 주소는 맨 앞이 앱 이름이에요(앱이름.apps.tossmini.com).
-      const link = await Share.createLink({ path: `intoss://${location.hostname.split('.')[0]}${params}` });
+      const link = await appLink(url, params);
       return await Share.sendMessage({ message: `${text}\n${link}` });
     } catch { return '보내지 못했어요'; }
   }

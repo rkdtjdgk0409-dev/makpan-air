@@ -6,8 +6,6 @@ interface Api { search: SearchResponse; overview: Overview; deals: Hit[] }
 /** deals는 표 번호로, 나머지는 검색 조건으로 물어봐요. */
 type Ask<K> = K extends 'deals' ? string[] : Query;
 const params = (ask: Query | string[]) => (Array.isArray(ask) ? new URLSearchParams(ask.map((id) => ['id', id])) : toParams(ask));
-/** 올려 둔 웹사이트 주소(vite.config.ts의 SITE). */
-declare const __SITE__: string;
 const BASE = import.meta.env.VITE_API_BASE ?? '';
 const KEEP = 5 * 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();

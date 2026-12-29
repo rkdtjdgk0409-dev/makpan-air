@@ -14,6 +14,7 @@ interface FormProps { q: Query; patch: (p: Partial<Query>) => void; open: (v: 'f
 interface Props extends FormProps {
   info?: Overview; busy: boolean; failed: boolean; retry: () => void;
   budget: number; setBudget: (n: number) => void;
+  openShare: () => void;
   /** 첫 화면 아래 목록 가운데 고른 것. 표를 보고 돌아와도 그대로 있어요. */
   shelf: Sort; setShelf: (s: Sort) => void;
   run: (p?: Partial<Query>, maxPrice?: number, sort?: Sort) => void;
@@ -111,7 +112,7 @@ function Shelf({ q, info, today, show, run, shelf, setShelf }: Props & { info: O
 }
 
 export function Home(p: Props) {
-  const { info, failed, retry, run, picks, openPicks } = p;
+  const { info, failed, retry, run, picks, openPicks, openShare } = p;
   return (
     <main className="home" tabIndex={-1}>
       <div className="hero">
@@ -123,6 +124,7 @@ export function Home(p: Props) {
         )}
       </div>
       <SearchForm {...p} run={() => run()} />
+      <section className="part share"><button className="more" onClick={openShare}>친구에게 공유하기</button></section>
 
       {info && <Shelf {...p} info={info} />}
 

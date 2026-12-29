@@ -12,12 +12,13 @@ import { saveMe, togglePick, type Me } from './kept.ts';
 import { Picks, Shared } from './Picks.tsx';
 import { Calendar, FilterSheet, OriginSheet, PassengerSheet, PlaceSheet, RegionSheet, Sheet } from './Sheets.tsx';
 import { Icon } from './Sticker.tsx';
+import { ShareApp } from './Share.tsx';
 import { fromUrl, newResults, PAGE, toUrl, type ResultsView, type Sort } from './view.ts';
 
 type Field = 'from' | 'to' | 'dates' | 'people';
-type SheetView = { name: Field | 'edit' } | { name: 'region'; region: string } | { name: 'filter'; hits: Hit[] };
+type SheetView = { name: Field | 'edit' } | { name: 'region'; region: string } | { name: 'filter'; hits: Hit[] } | { name: 'share' };
 type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string } | { name: 'picks' };
-const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터' };
+const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기' };
 const isSheet = (v: PageView | SheetView): v is SheetView => v.name in TITLES;
 /** 토스가 위쪽 막대를 그려 주지 않는 곳. 미리보기와 웹사이트에서는 직접 그려요. */
 const OUTSIDE = import.meta.env.MODE === 'preview' || import.meta.env.MODE === 'web';
@@ -89,7 +90,7 @@ export function App({ me, kept: keptPicks }: { me?: Me; kept: Hit[] }) {
       )}
       {page.name === 'home' && (
         <Home {...form} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} budget={budget} setBudget={setBudget} shelf={shelf} setShelf={setShelf}
-          run={(p, maxPrice, sort) => push(newResults({ ...q, ...p }, maxPrice, sort))} show={show(q)} today={today} picks={picks} openPicks={() => push({ name: 'picks' })} />
+          run={(p, maxPrice, sort) => push(newResults({ ...q, ...p }, maxPrice, sort))} show={show(q)} today={today} picks={picks} openPicks={() => push({ name: 'picks' })} openShare={() => push({ name: 'share' })} />
       )}
       {page.name === 'results' && (
         <Results view={page} today={today} change={patchPage} edit={() => { setQ(page.q); push({ name: 'edit' }); }}
@@ -104,6 +105,7 @@ export function App({ me, kept: keptPicks }: { me?: Me; kept: Hit[] }) {
 
       {sheets.map((v) => isSheet(v) && (
         <Sheet key={v.name} title={v.name === 'region' ? v.region : TITLES[v.name]} close={() => pop()} exit={v.name === 'region' ? () => pop(2) : undefined}>
+          {v.name === 'share' && <ShareApp />}
           {v.name === 'edit' && <SearchForm {...form} run={() => { patchPage(newResults(q), true); pop(); }} />}
           {v.name === 'from' && <OriginSheet value={q.from} pick={(from) => { patch({ from }); pop(); }} />}
           {v.name === 'to' && <PlaceSheet from={q.from} value={q.to} cities={info?.cities} pick={(to) => { patch({ to }); pop(); }} more={(region) => push({ name: 'region', region })} />}

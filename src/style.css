@@ -108,6 +108,11 @@ h3 { font-size: 15px; font-weight: 700; }
 
 .part { margin-top: 28px; background: #fff; padding: 26px 0 8px; }
 .part h2 { padding: 0 20px; }
+.part.share { margin-top: 16px; padding: 0; }
+.part.share .more { border-top: 0; }
+.body.share { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.share canvas { flex: none; width: min(240px, 70vw); height: auto; border: 1px solid var(--line); border-radius: 14px; }
+.share .btn { flex: none; display: flex; justify-content: center; align-items: center; gap: 6px; }
 .part .trip { padding: 0 20px; }
 .part > p { padding: 10px 20px 4px; font-size: 14px; color: var(--sub); }
 .part.note { margin-top: 10px; padding: 26px 20px; }
