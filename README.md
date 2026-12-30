@@ -33,6 +33,7 @@ npm run stickers       # 스티커 그림 다시 만들기 (src/stickers/)
 토스 밖에서 여는 웹사이트는 `npm run build:web`으로 만들어요. 올려 둔 주소(`SITE`), 구글에 나올 제목과 설명, `robots.txt`와 사이트맵은 `vite.config.ts`에, 아이콘과 구글 확인 파일은 `web/`에 있어요. 지금 주소는 Cloudflare Workers의 `https://makpan-air.makpanhub.workers.dev/`예요.
 
 - `dist-web/` 안의 파일을 Cloudflare Pages 같은 곳의 맨 위 폴더에 올려요. 압축해서 올릴 때는 `index.html`이 압축 파일의 맨 위에 있어야 해요(`cd dist-web && zip -r ../makpan-air-web.zip .`).
+- 해외 도시와 제주의 검색 페이지(`/flights/<도시>`)는 `npm run build:web` 때 모아 둔 표로 만들어요(`src/landing.ts`). 도시 목록은 `shared/cities.ts`에 있고, 한 번 낸 주소는 바꾸지 않아요. 사이트맵도 함께 만들어요.
 - 첫 HTML에는 앱이 그려지기 전에도 읽히는 소개 글이 들어 있어요. 글은 `src/about.ts` 한 곳에 있고, 첫 화면 아래에도 같은 글이 나와요.
 - `VITE_API_BASE` 없이 만들면 수집해 둔 표가 함께 올라가고 가격이 바뀌지 않아요. 새 가격을 넣으려면 `npm run collect`를 하고 다시 만들어 올려요. 서버 주소를 넣어 만들면 서버의 `ALLOWED_ORIGINS`에 웹사이트 주소도 더해요.
 - 구글 서치 콘솔과 네이버 서치어드바이저의 확인 파일(`web/googled….html`, `web/naver….html`)은 지우지 않아요. Cloudflare는 `.html` 주소를 확장자 없는 주소로 돌려보내는데(307), 확인 파일에서 돌려보내는 것은 받아 주지 않을 수 있어요. 그래서 파일마다 같은 내용의 확장자 없는 복사본을 함께 올려서 `.html` 주소가 바로 열리게 해요. 확인 파일이 바뀌면 둘 다 바꿔요.

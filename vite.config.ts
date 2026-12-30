@@ -1,8 +1,10 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { FIRST_HTML } from './src/about.ts';
+import { cityFiles } from './src/landing.ts';
 
 /** 올려 둔 웹사이트 주소. 주소가 바뀌면 여기만 고쳐요. */
 const SITE = 'https://makpan-air.makpanhub.workers.dev/';
@@ -14,16 +16,25 @@ const website: Plugin = {
     .replace(/\s*(<!--.*?-->|<meta name="claude:search"[^>]*>)/g, '')
     .replace(', maximum-scale=1, user-scalable=no', '')
     .replace('<div id="root"></div>', `<div id="root">${FIRST_HTML}</div>`)
-    .replace(/<title>.*<\/title>/, `<title>막판항공권 | 여행사 땡처리 항공권 가격 비교</title>
+    .replace(/<title>.*<\/title>/, `<title>땡처리 항공권 가격 비교 | 막판항공권</title>
     <meta name="description" content="여러 여행사의 땡처리 항공권을 모아 같은 날짜의 일반 항공권과 가격을 비교해요. 예산을 정하면 다녀올 수 있는 도시와 1인 왕복 최저가가 나와요." />
     <link rel="canonical" href="${SITE}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="막판항공권" />
+    <meta property="og:title" content="땡처리 항공권 가격 비교 | 막판항공권" />
+    <meta property="og:description" content="여러 여행사의 땡처리 항공권을 모아 같은 날짜의 일반 항공권과 가격을 비교해요." />
+    <meta property="og:url" content="${SITE}" />
+    <meta property="og:image" content="${SITE}og.png" />
+    <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: '막판항공권', url: SITE })}</script>
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />`),
   generateBundle() {
     // 토스 앱이 받아 가는 최신 표. 이름이 바뀌지 않게 한 벌 더 둬요(다른 주소에서 받게 하는 것은 web/_headers).
     this.emitFile({ type: 'asset', fileName: 'deals.json.gz', source: readFileSync('data/deals.json.gz') });
     this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n` });
-    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}</loc></url>\n</urlset>\n` });
+    // 도시별 검색 페이지와 사이트맵
+    const { deals } = JSON.parse(gunzipSync(readFileSync('data/deals.json.gz')).toString());
+    for (const file of cityFiles(deals, SITE)) this.emitFile({ type: 'asset', ...file });
   },
 };
 

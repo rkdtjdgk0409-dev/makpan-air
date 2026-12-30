@@ -4,6 +4,7 @@ import { cityOf, fromLabel, toLabel } from '../shared/places.ts';
 import { addDays } from '../shared/dates.ts';
 import { INTRO, TERMS } from './about.ts';
 import { inBudget, priceRange, showcase } from './budget.ts';
+import { cityLinks } from './landing.ts';
 import { dateLabel, man, outdated, passengerLabel, seenAt } from './format.ts';
 import { PicksLink } from './Picks.tsx';
 import { COMPARED, DealRow } from './Row.tsx';
@@ -132,6 +133,12 @@ export function Home(p: Props) {
         <section className="part note">
           <h2>{INTRO.title}</h2>
           {INTRO.text.map((t) => <p key={t}>{t}</p>)}
+        </section>
+      )}
+      {import.meta.env.MODE === 'web' && (
+        <section className="part note">
+          <h2>도시별 땡처리 항공권</h2>
+          <div dangerouslySetInnerHTML={{ __html: cityLinks() }} />
         </section>
       )}
       <section className="part note">

@@ -122,6 +122,10 @@ h3 { font-size: 15px; font-weight: 700; }
 .note ul, .mindful { display: grid; gap: 6px; margin-top: 12px; }
 .note li, .mindful li { position: relative; padding-left: 16px; }
 .note li::before, .mindful li::before { content: ""; position: absolute; left: 2px; top: .64em; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
+.note .cities { display: flex; flex-wrap: wrap; gap: 8px; }
+.note .cities li { padding: 0; }
+.note .cities li::before { content: none; }
+.note .cities a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none; }
 .note .seen { margin-top: 14px; font-size: 14px; color: var(--sub); }
 
 /* 목록 줄. 홈, 검색 결과가 같이 써요. */

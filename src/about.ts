@@ -25,5 +25,7 @@ export const TERMS: Part = {
 const html = ({ title, text, list = [] }: Part) =>
   `<section class="part note"><h2>${title}</h2>${text.map((t) => `<p>${t}</p>`).join('')}${list.length ? `<ul>${list.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}</section>`;
 
+import { cityLinks } from './landing.ts';
+
 /** 앱이 그려지면 통째로 바뀌는 첫 HTML. 불러오는 동안의 첫 화면과 같은 모양이에요. */
-export const FIRST_HTML = `<header class="appbar"><b>막판항공권</b></header><main class="home"><div class="hero"><h1>여행사 땡처리 항공권<br>가격 비교</h1><p class="lead">같은 날짜의 일반 항공권과 견줘서 싼 표를 찾아요.</p><div class="wall">${'<div class="ghost round"></div>'.repeat(6)}</div></div>${html(INTRO)}${html(TERMS)}</main>`;
+export const FIRST_HTML = `<header class="appbar"><b>막판항공권</b></header><main class="home"><div class="hero"><h1>여행사 땡처리 항공권<br>가격 비교</h1><p class="lead">같은 날짜의 일반 항공권과 견줘서 싼 표를 찾아요.</p><div class="wall">${'<div class="ghost round"></div>'.repeat(6)}</div></div>${html(INTRO)}<section class="part note"><h2>도시별 땡처리 항공권</h2>${cityLinks()}</section>${html(TERMS)}</main>`;
