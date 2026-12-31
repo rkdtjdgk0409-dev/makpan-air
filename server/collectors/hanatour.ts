@@ -39,7 +39,7 @@ export function parseHanatour(json: { data?: { farLst?: Fare[] | null } }, marke
       trip: ret ? 'round' : 'oneway', stayDays: ret ? diffDays(depart, ret) + 1 : undefined, out: leg(go.depDate, go.depTime, go.arrDate, go.arrTime),
       back: back && leg(back.depDate, back.depTime, back.arrDate, back.arrTime), direct: f.itnrLst.every((i) => i.fltLst.length === 1),
       price, seats, confirmed,
-      notes: [...(confirmed ? [] : ['인원이 모여 출발이 확정된 뒤에 결제할 수 있어요', ...(f.minDepNop ? [`최소 출발 인원은 ${f.minDepNop}명이에요`] : [])]),
+      notes: [...(confirmed ? [] : ['인원이 모여 출발이 확정된 뒤에 결제할 수 있어요', ...((f.minDepNop ?? 0) > 1 ? [`최소 출발 인원은 ${f.minDepNop}명이에요`] : [])]),
         '환불과 일정 변경 조건은 하나투어에서 확인해야 해요'],
       url: `${SOURCES.hanatour.home}?${link}`, collectedAt,
     });

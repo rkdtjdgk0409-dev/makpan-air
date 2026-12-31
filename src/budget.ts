@@ -4,26 +4,19 @@ import type { CityDeal } from '../shared/types.ts';
 const TOP = 100;
 const up = (won: number) => Math.ceil(won / 10000);
 
-/** 막대의 양 끝. 가장 싼 표의 가격에서 시작해서 결과가 0개인 자리가 없어요. */
-export function priceRange(list: { price: number }[]) {
-  if (!list.length) return { min: 0, max: 0 };
-  const all = list.map((x) => x.price), min = up(Math.min(...all));
-  return { min, max: Math.max(min, Math.min(TOP, up(Math.max(...all)))) };
+/** 막대의 양 끝. 가장 싼 표의 가격에서 시작해요. 이미 고른 금액(keep)이 그 밖에 있으면 거기까지 늘려서, 고른 금액이 저절로 바뀌지 않아요. */
+export function priceRange(list: { price: number }[], keep?: number) {
+  if (!list.length) return { min: keep ?? 0, max: keep ?? 0 };
+  const all = list.map((x) => x.price), min = up(Math.min(...all)), max = Math.max(min, Math.min(TOP, up(Math.max(...all))));
+  return { min: Math.min(min, keep ?? min), max: Math.max(max, keep ?? max) };
 }
 export const inBudget = (cities: CityDeal[], budget: number) => cities.filter((c) => c.price <= budget * 10000);
+/** 정말 떠날 수 있는 표가 있는 도시부터. 인원이 모여야 떠나는 표는 뒤에 둬요. */
+export const sureFirst = (cities: CityDeal[]) => [...cities.filter((c) => !c.unsure), ...cities.filter((c) => c.unsure)];
 
 /** 처음 보여 줄 예산. 여섯 곳 이상 갈 수 있는 가장 낮은 금액이에요. */
 export function firstBudget(cities: CityDeal[]) {
   const { min, max } = priceRange(cities);
   const b = [20, 30, 35, 40, 50, 60, 80].find((n) => inBudget(cities, n).length >= 6) ?? max;
   return Math.max(min, Math.min(b, max));
-}
-
-/** 예산에 가까운 도시 중 표가 많은 순. 예산을 조금만 옮겨도 보이는 도시가 바뀌게 해요. */
-export function showcase(cities: CityDeal[], budget: number, n: number) {
-  const ok = inBudget(cities, budget), near = budget * 10000 * 0.75;
-  return [
-    ...ok.filter((c) => c.price > near).sort((a, b) => b.count - a.count),
-    ...ok.filter((c) => c.price <= near).sort((a, b) => b.price - a.price),
-  ].slice(0, n);
 }

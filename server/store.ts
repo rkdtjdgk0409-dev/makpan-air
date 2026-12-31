@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Deal, SourceId, SourceStatus } from '../shared/types.ts';
 import { isKorea } from '../shared/places.ts';
+import { SOURCES } from '../shared/sources.ts';
 import { collectHanatour } from './collectors/hanatour.ts';
 import { collectJeju } from './collectors/jejudotcom.ts';
 import { collectJejuair } from './collectors/jejuair.ts';
@@ -30,11 +31,23 @@ export async function load(): Promise<Snapshot> {
 
 export const fresh = (deals: Deal[], now = Date.now()) => deals.filter((d) => now - Date.parse(d.collectedAt) < MAX_AGE);
 
+/** 판매처나 번호가 달라도 같은 표인지 가려요. */
+const sameTrip = (d: Deal) => [d.from, d.to, d.departFrom, d.stayDays, d.airline, d.price].join();
 /** 땡처리닷컴은 하나투어 표도 그대로 팔아요. 일정과 항공사, 가격이 같으면 비행 시각과 출발 확정 여부까지 있는 하나투어 표만 남겨요. */
 export function dropCopies(deals: Deal[]) {
-  const key = (d: Deal) => [d.from, d.to, d.departFrom, d.stayDays, d.airline, d.price].join();
-  const hana = new Set(deals.filter((d) => d.source === 'hanatour').map(key));
-  return deals.filter((d) => d.source !== 'ttang' || !hana.has(key(d)));
+  const hana = new Set(deals.filter((d) => d.source === 'hanatour').map(sameTrip));
+  return deals.filter((d) => d.source !== 'ttang' || !hana.has(sameTrip(d)));
+}
+
+/** 목록에 처음 나온 시각을 이어 적어요. */
+export function markNew(deals: Deal[], old: Deal[], now: string): Deal[] {
+  // 견줄 지난 목록이 없으면 언제 나온 표인지 몰라요.
+  if (!old.length) return deals;
+  const ids = new Map(old.map((d) => [d.id, d])), same = new Map(old.map((d) => [sameTrip(d), d]));
+  const was = deals.map((d) => ids.get(d.id) ?? same.get(sameTrip(d))), fresh = was.filter((w) => !w).length;
+  // 한꺼번에 열에 하나 넘게 나오면 지난번에 덜 읽힌 표가 돌아온 것으로 보고 세지 않아요. 2026년 12월에는 엿새 동안 새로 나온 표를 모두 더해도 판매처마다 4~21%였어요.
+  const back = fresh > Math.max(20, deals.length / 10);
+  return deals.map((d, i) => ({ ...d, since: was[i] ? was[i].since : back ? undefined : now }));
 }
 
 export interface Part { deals: Deal[]; status?: SourceStatus }
@@ -55,7 +68,9 @@ export async function collectOne(id: SourceId, known: Deal[], last: Part): Promi
     // 확 줄었는데 지난 표가 아직 하루가 안 됐으면 그쪽을 믿어요.
     const before = last.status?.count ?? 0;
     if (shrunk(id, before, deals.length) && fresh(last.deals).length) throw new Error(`새 목록이 ${deals.length}개뿐이라 지난 목록(${before}개)을 그대로 둬요.`);
-    return { deals, status: { id, ok: true, count: deals.length, collectedAt: new Date().toISOString() } };
+    const now = new Date().toISOString();
+    // 지난번에 다른 판매처 것으로 남긴 표(dropCopies)도 이미 본 표라서, 모든 판매처의 지난 표와 견줘요.
+    return { deals: SOURCES[id].bulk && last.deals.length ? markNew(deals, [...known, ...last.deals], now) : deals, status: { id, ok: true, count: deals.length, collectedAt: now } };
   } catch (e) {
     const deals = fresh(last.deals);
     return { deals, status: { id, ok: false, count: deals.length, collectedAt: last.status?.collectedAt, message: (e as Error).message } };

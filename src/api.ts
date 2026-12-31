@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Deal, Hit, Overview, Query, SearchResponse } from '../shared/types.ts';
+import type { Stays } from '../shared/stays.ts';
 import { toParams } from '../shared/query.ts';
 
 interface Api { search: SearchResponse; overview: Overview; deals: Hit[] }
@@ -10,24 +11,42 @@ const BASE = import.meta.env.VITE_API_BASE ?? '';
 const KEEP = 5 * 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
 
+/** 압축한 파일을 풀어요. 서버가 압축을 풀라고 알려 주면 브라우저가 이미 풀어 놔요. */
+async function inflate(bytes: Uint8Array<ArrayBuffer>) {
+  if (bytes[0] !== 0x1f) return JSON.parse(new TextDecoder().decode(bytes));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+async function download(url: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} failed: ${res.status}`);
+  return inflate(new Uint8Array(await res.arrayBuffer()));
+}
+/** 미리보기는 파일을 HTML 안에 글자로 담아요. 글자마다 함수를 부르는 Uint8Array.from은 느린 휴대폰에서 0.5초 넘게 걸려요. */
+function embedded(data: string) {
+  const raw = atob(data.split(',')[1]), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return inflate(bytes);
+}
+
 /** 서버 주소 없이 만들면 압축한 표 파일에서 찾아요. 웹사이트는 함께 올린 파일을, 토스 앱은 웹사이트의 최신 파일을 받고, 미리보기만 파일에 담아요. 표가 만 개가 넘어서 압축해 넣고 처음 한 번만 풀어요. */
 let snapshot: Promise<Deal[]> | undefined;
 async function unpack(): Promise<Deal[]> {
-  let bytes: Uint8Array<ArrayBuffer>;
-  if (import.meta.env.MODE !== 'preview') {
-    // 웹사이트는 압축 파일을 그대로 받아요. 구글은 파일마다 앞의 2MB만 읽는데, 글자로 바꿔 넣으면 그보다 커져요.
-    const res = await fetch(import.meta.env.MODE === 'web' ? (await import('../data/deals.json.gz?url')).default : `${__SITE__}deals.json.gz`);
-    if (!res.ok) throw new Error(`deals failed: ${res.status}`);
-    bytes = new Uint8Array(await res.arrayBuffer());
-    // 서버가 압축을 풀라고 알려 주면 브라우저가 이미 풀어 놔요.
-    if (bytes[0] !== 0x1f) return JSON.parse(new TextDecoder().decode(bytes)).deals;
-  } else {
-    // 글자마다 함수를 부르는 Uint8Array.from은 느린 휴대폰에서 0.5초 넘게 걸려요.
-    const raw = atob((await import('../data/deals.json.gz?url&inline')).default.split(',')[1]);
-    bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  }
-  return (await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()).deals;
+  if (import.meta.env.MODE === 'preview') return (await embedded((await import('../data/deals.json.gz?url&inline')).default)).deals;
+  // 웹사이트는 압축 파일을 그대로 받아요. 구글은 파일마다 앞의 2MB만 읽는데, 글자로 바꿔 넣으면 그보다 커져요.
+  return (await download(import.meta.env.MODE === 'web' ? (await import('../data/deals.json.gz?url')).default : `${__SITE__}deals.json.gz`)).deals;
+}
+
+/** 숙소 가격 파일은 표와 따로 두어서, 숙소를 보여 주는 화면에서만 받아요. 못 받으면 숙소 가격 없이 보여 줘요. */
+let rooms: Promise<Stays> | undefined;
+async function unpackStays(): Promise<Stays> {
+  if (import.meta.env.MODE !== 'preview') return download(import.meta.env.MODE === 'web' ? '/stays.json.gz' : `${__SITE__}stays.json.gz`);
+  const [file] = Object.values(import.meta.glob<string>('../data/stays.json.gz', { query: '?url&inline', import: 'default' }));
+  return file ? embedded(await file()) : {};
+}
+export function useStays(on: boolean) {
+  const [data, set] = useState<Stays>();
+  useEffect(() => { if (on) (rooms ??= unpackStays().catch(() => { rooms = undefined; return {}; })).then(set); }, [on]);
+  return data;
 }
 
 export type Check = { state: 'ok'; price: number; seats?: number; collectedAt: string } | { state: 'gone' | 'unknown' };

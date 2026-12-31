@@ -1,8 +1,9 @@
 import type { Hit, Leg, Query } from '../shared/types.ts';
-import { short } from '../shared/dates.ts';
-import { cityOf } from '../shared/places.ts';
+import { addDays, short } from '../shared/dates.ts';
+import { cityOf, fromLabel } from '../shared/places.ts';
 import { homeward, saving } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
+import { dawnIn, dawnOut } from '../shared/stays.ts';
 
 export const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 /** 좁은 가격표에 쓰는 만원 단위. 실제보다 싸 보이지 않게 천원 자리에서 올려요. */
@@ -13,6 +14,32 @@ export function versus(save: number | undefined) {
   if (save === undefined) return '';
   const n = save > 0 ? Math.floor(save * 100) : Math.ceil(-save * 100);
   return n ? `일반보다 ${n}% ${save > 0 ? '싸요' : '비싸요'}` : '일반과 비슷해요';
+}
+
+/** 왜 싼 표인지. 무엇과 견줬는지와 차이를 원 단위로 적고, 카드로 결제할 때만 되는 값이면 카드 이름을 밝혀요. */
+export function basis(h: Hit) {
+  if (!h.usual) return '';
+  const { price, card } = h.usual, gap = price - h.price, open = h.departFrom !== h.departTo;
+  const than = `${open ? '이 기간' : h.ret ? '같은 날짜' : '같은 날 떠나는'} ${card ? `${card}가` : `일반 항공권${open ? ' 최저가' : ''}`}`;
+  return gap ? `${than}보다 ${won(Math.abs(gap))} ${gap > 0 ? '싸요' : '비싸요'}` : `${than}${card || open ? '와' : '과'} 값이 같아요`;
+}
+
+/** 새벽에 내리거나 떠나는 표면 현지 날짜로 알려 줘요. 숙소를 며칠로 잡을지가 달라져요. */
+export const dawnNote = (h: Hit) => [
+  dawnIn(h) && `${short(addDays(h.depart, h.out?.arrDayOffset ?? 0))} 새벽 도착`,
+  h.ret && dawnOut(h) && `${short(h.ret)} 새벽 현지 출발`,
+].filter(Boolean).join(' · ');
+
+/** 판매처 화면이 어디까지 맞춰져 열리는지, 거기서 무엇을 골라야 하는지 */
+export function guide(h: Hit) {
+  const open = h.departFrom !== h.departTo, day = open ? `${short(h.depart)} ~ ${short(h.departTo)} 가운데 떠날 날` : `${short(h.depart)} 출발편`;
+  return {
+    list: open ? `열린 목록에서 ${day}을 고르세요` : `열린 목록에서 ${short(h.depart)} 출발 ${h.airline} 표를 고르세요`,
+    dates: `여러 날짜가 함께 나와요. ${day}을 고르세요`,
+    city: `${cityOf(h.to)} 표가 모두 나와요. ${cityOf(h.from)} 출발, ${short(h.depart)}, ${h.airline} 표를 찾으세요`,
+    trip: `${short(h.depart)}${h.ret ? ` ~ ${short(h.ret)}` : ''}로 맞춰서 열려요. ${h.airline} 표를 고르세요`,
+    ticket: '이 표를 예약하는 화면이 바로 열려요',
+  }[SOURCES[h.source].opens];
 }
 
 /** 언제 떠나고 돌아오는지 한 줄씩. 날짜를 고르는 표는 파는 기간을 그대로 보여 줘요. */
@@ -37,9 +64,20 @@ export function dateLabel(q: Query) {
   if (q.dateMode === 'exact' && q.trip === 'oneway') return short(q.start);
   return `${short(q.start)} ~ ${short(q.end)}`;
 }
+/** 요일 없이 짧은 날짜, '1.6' */
+export const md = (iso: string) => `${+iso.slice(5, 7)}.${+iso.slice(8)}`;
+/** 지금 조건을 한 줄로. '서울 출발 · 1.1 ~ 1.31 · 성인 1명'. 노선이 제목에 있으면 출발지는 빼요(route). */
+export const condLine = (q: Query, route = false) => [
+  !route && (q.from ? `${fromLabel(q.from)} 출발` : '전국 출발'), q.dateMode === 'exact' && q.trip === 'oneway' ? short(q.start) : `${md(q.start)} ~ ${md(q.end)}`, passengerLabel(q),
+  q.trip === 'oneway' ? '편도' : route && '왕복', q.directOnly && '직항만', q.leave !== undefined && (q.leave ? `연차 ${q.leave}일까지` : '연차 없이'), q.sureOnly && '미확정 제외', q.cheaperOnly && '일반보다 싼 표',
+].filter(Boolean).join(' · ');
+/** '둘이 갈 수 있어요'의 앞말. 혼자면 '떠날 수 있어요'가 되게 비워요. */
+export const together = (q: Pick<Query, 'adult' | 'child'>) => { const n = q.adult + q.child; return n === 1 ? '' : n === 2 ? '둘이' : `${n}명이`; };
 /** 수집 시각을 "12월 23일 22:46"처럼 한국 시간으로 */
 export const seenAt = (iso: string) => new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 }).format(new Date(iso));
+/** 목록 줄에 쓰는 짧은 확인 시각, '12.31 21:10 확인' */
+export const checked = (iso: string) => { const t = new Date(Date.parse(iso) + 9 * 3600_000).toISOString(); return `${+t.slice(5, 7)}.${+t.slice(8, 10)} ${t.slice(11, 16)} 확인`; };
 /** 하루가 지난 가격이면 그렇게 알려요. 서버는 하루가 지난 표를 안 보내서, 표를 담아 만든 파일을 나중에 열 때만 나와요. */
 export const outdated = (iso?: string, now = Date.now()) => (iso && now - Date.parse(iso) > 24 * 3600_000 ? `${seenAt(iso)} 가격이라 지금은 다를 수 있어요` : '');

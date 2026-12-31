@@ -1,14 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { byCity, byId, overview, search } from '../shared/search.ts';
+import { byCity, byId, grouped, overview, search } from '../shared/search.ts';
 import { CITIES, citiesIn, cityIn, POPULAR, toLabel } from '../shared/places.ts';
 import { parseQuery, toParams } from '../shared/query.ts';
-import { firstBudget, inBudget, priceRange, showcase } from '../src/budget.ts';
-import { applyFilter, NO_FILTER } from '../src/filter.ts';
-import { man, outdated, shareText, versus, whenLines } from '../src/format.ts';
-import { change, loadMe, loadPicks, saveMe, togglePick } from '../src/kept.ts';
-import { fromUrl, newResults, toUrl } from '../src/view.ts';
+import { firstBudget, inBudget, priceRange, sureFirst } from '../src/budget.ts';
+import { shelves } from '../src/shelves.ts';
+import { applyFilter, conditions, NO_FILTER, sorted } from '../src/filter.ts';
+import { basis, checked, dawnNote, guide, man, outdated, shareText, versus, whenLines } from '../src/format.ts';
+import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeCond, toggleCond, togglePick } from '../src/kept.ts';
+import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
+import { relax } from '../src/relax.ts';
+import { shiftDay } from '../src/daily.ts';
+import { compareRows } from '../src/compare.ts';
 import type { CityDeal, Deal, Query } from '../shared/types.ts';
 
 const today = '2026-12-23';
@@ -21,35 +25,47 @@ const q = (o: Partial<Query> = {}): Query => ({
   trip: 'round', from: 'SEL', to: '', start: today, end: '2027-01-22', dateMode: 'within', adult: 1, child: 0, infant: 0, directOnly: false, sureOnly: false, bulkOnly: false, cheaperOnly: false, ...o,
 });
 
-test('공항이 둘인 도시는 하나로 묶고 최저가, 표 수, 가장 빠른 출발일을 센다', () => {
+test('공항이 둘인 도시는 하나로 묶고 최저가와 표 수를 센다', () => {
   const hits = search([deal({ to: 'NRT', price: 400000 }), deal({ to: 'HND', price: 350000, departFrom: '2027-01-05', departTo: '2027-01-05' }), deal()], q(), today);
   assert.deepEqual(byCity(hits), [
-    { city: '오사카', count: 1, price: 300000, soonest: '2027-01-02', unsure: false, bulk: true, save: 0 },
-    { city: '도쿄', count: 2, price: 350000, soonest: '2027-01-02', unsure: false, bulk: true, save: 0 },
+    { city: '오사카', count: 1, price: 300000, unsure: false, bulk: true, low: hits[0] },
+    { city: '도쿄', count: 2, price: 350000, unsure: false, bulk: true, low: hits[1] },
   ]);
+  // 값이 같으면 출발이 정해진 표를 대표로 보여 줘요.
+  assert.equal(byCity(search([deal({ id: '미확정', confirmed: false }), deal({ id: '확정', confirmed: true })], q(), today))[0].low.id, '확정');
   const unsure = (...l: [number, boolean][]) => byCity(search(l.map(([price, confirmed]) => deal({ price, confirmed })), q(), today).reverse())[0].unsure;
   assert.deepEqual([unsure([1, false], [2, true]), unsure([1, true], [2, false]), unsure([1, false], [1, true])], [true, false, false]);
   assert.equal(search([deal({ to: 'HND' }), deal()], q({ to: 'city:도쿄' }), today).length, 1);
   assert.deepEqual([cityIn('city:도쿄'), cityIn('NRT'), cityIn('region:일본'), cityIn('')], ['도쿄', '도쿄', undefined, undefined]);
   assert.deepEqual(['city:도쿄', 'region:일본', ''].map(toLabel), ['도쿄', '일본 어디든지', '어디든지']);
 });
+test('도시별 목록은 고른 순서에서 처음 나온 표를 대표로 보여 준다', () => {
+  const l = search([
+    deal({ id: '싼 오사카', price: 200000, departFrom: '2027-01-15', departTo: '2027-01-15' }), deal({ id: '빠른 오사카', price: 300000, departFrom: '2026-12-26', departTo: '2026-12-26' }),
+    deal({ id: '괌', to: 'GUM', price: 250000, departFrom: '2027-01-04', departTo: '2027-01-04' }),
+  ], q(), today), at = (sort: 'price' | 'soon') => grouped(sorted(l, sort)).map((c) => [c.city, c.low.id, c.price, c.count]);
+  assert.deepEqual(at('price'), [['오사카', '싼 오사카', 200000, 2], ['괌', '괌', 250000, 1]]);
+  assert.deepEqual(at('soon'), [['오사카', '빠른 오사카', 300000, 2], ['괌', '괌', 250000, 1]]);
+});
+const shelf = (key: string, l: Deal[], cap = Infinity, last?: string) => shelves(overview(l, q(), today, []).hits, cap, today, last).find((s) => s.sort === key)?.hits ?? [];
 test('첫 화면 요약은 도착지를 무시하고, 2주 안에만 떠나고 출발이 정해진 표를 도시마다 하나씩 고른다', () => {
-  const o = overview([
+  const l = [
     deal({ to: 'GUM', price: 500000 }), deal({ to: 'GUM', price: 450000, departFrom: '2027-01-04', departTo: '2027-01-04' }),
     deal({ price: 200000, departTo: '2027-03-01' }), deal({ to: 'FUK', price: 600000, departFrom: '2026-12-30', departTo: '2026-12-31' }),
     deal({ to: 'FUK', price: 700000, confirmed: false }),
-  ], q({ to: 'city:다낭' }), today, []);
-  assert.equal(o.total, 5);
+  ], o = overview(l, q({ to: 'city:다낭' }), today, []);
+  assert.equal(o.hits.length, 5);
   assert.deepEqual(o.cities.map((c) => c.city), ['오사카', '괌', '후쿠오카']);
-  assert.deepEqual(o.soon.map((h) => [h.to, h.price]), [['FUK', 600000], ['GUM', 450000]]);
-  assert.equal(overview([deal({ confirmed: false })], q(), today, []).soon.length, 0);
+  assert.deepEqual(shelf('soon', l).map((h) => [h.to, h.price]), [['FUK', 600000], ['GUM', 450000]]);
+  assert.deepEqual(shelf('soon', l, 450000).map((h) => h.to), ['GUM']); // 예산을 넘는 표는 앞세우지 않아요
+  assert.equal(shelf('soon', [deal({ confirmed: false })]).length, 0);
 });
 test('첫 화면은 일반 항공권보다 싼 땡처리 표, 땡처리 표, 일반 항공권 순서로 있는 것만 보여 준다', () => {
   const jeju = deal({ source: 'jejudotcom', from: 'GMP', to: 'CJU', price: 55900 });
-  const view = (...l: Deal[]) => { const o = overview(l, q(), today, []); return [o.bulk, o.total, o.wall.map((c) => c.city), o.cities.map((c) => [c.city, c.bulk]), o.soon.length]; };
-  assert.deepEqual(view(jeju, deal()), [true, 1, ['오사카'], [['제주', false], ['오사카', true]], 1]);
-  assert.deepEqual(view(jeju), [false, 1, ['제주'], [['제주', false]], 1]);
-  const usual = (price: number) => ({ price, airline: '진에어', depart: '2027-01-05', ret: '2027-01-08' }), at = (...l: Deal[]) => { const o = overview(l, q(), today, []); return [o.bulk, o.cheaper, o.wall.map((c) => c.city)]; };
+  const view = (...l: Deal[]) => { const o = overview(l, q(), today, []); return [o.bulk, byCity(o.hits).map((c) => c.city), o.cities.map((c) => [c.city, c.bulk])]; };
+  assert.deepEqual(view(jeju, deal()), [true, ['오사카'], [['제주', false], ['오사카', true]]]);
+  assert.deepEqual(view(jeju), [false, ['제주'], [['제주', false]]]);
+  const usual = (price: number) => ({ price, airline: '진에어', depart: '2027-01-05', ret: '2027-01-08' }), at = (...l: Deal[]) => { const o = overview(l, q(), today, []); return [o.bulk, o.cheaper, byCity(o.hits).map((c) => c.city)]; };
   const less = deal({ to: 'GUM', usual: usual(1e7) }), more = deal({ usual: usual(1) });
   assert.deepEqual([at(jeju, more, less), at(jeju, more), at(jeju), at()], [[true, true, ['괌']], [true, false, ['오사카']], [false, false, ['제주']], [false, false, []]]);
 });
@@ -82,21 +98,106 @@ test('검색 조건과 목록 상태가 주소를 거쳐도 그대로다', () =>
   const x = q({ to: 'city:오사카', adult: 2, child: 1, directOnly: true, sureOnly: true, bulkOnly: true, cheaperOnly: true });
   assert.deepEqual(parseQuery(toParams(x)), x);
   for (const bad of [{ start: '2027-02-30x' }, { start: '2027-02-01' }, { adult: 0 }, { to: '<b>' }]) assert.equal(parseQuery(toParams({ ...x, ...bad })), undefined);
-  const v = { ...newResults(x, 350000, 'save'), grouped: false };
+  const v = { ...newResults(x, 350000, 'save'), grouped: false, tab: 'normal' as const };
   v.filter = { ...v.filter, airline: ['진에어', '제주항공'], source: ['ttang'], dow: ['금', '토'], stay: ['4'], day: '2027-01-02' };
-  assert.deepEqual(fromUrl(new URLSearchParams(toUrl(v))), v);
-  assert.equal(fromUrl(new URLSearchParams('')), undefined);
-  const odd = fromUrl(new URLSearchParams(`${toParams(x)}&sort=toString&day=내일`));
+  const open = (url: string) => fromUrl(new URLSearchParams(url), today);
+  assert.deepEqual(open(toUrl(v)), v);
+  assert.equal(open(''), undefined);
+  const odd = open(`${toParams(x)}&sort=toString&day=내일`);
   assert.deepEqual([odd?.sort, odd?.filter], ['price', NO_FILTER]);
+  // 보통값은 주소에서 빼서 보내는 링크가 짧아요. 예전 링크도 그대로 열려요.
+  assert.equal(String(toParams(q({ from: 'PUS' }))), 'from=PUS&start=2026-12-23&end=2027-01-22&adult=1');
+  assert.deepEqual(open('trip=round&from=SEL&to=&start=2026-12-23&end=2027-01-22&dateMode=within&adult=1&child=0&infant=0&directOnly=false&sureOnly=false&bulkOnly=false&cheaperOnly=false'), newResults(q()));
+});
+test('지난 날짜로 만든 링크는 지금 살 수 있는 날짜로 열고, 날짜를 바꿨다고 알린다', () => {
+  const at = (o: Partial<Query>, more = '') => { const v = fromUrl(new URLSearchParams(`${toParams(q(o))}${more}`), today)!; return [v.q.start, v.q.end, v.q.dateMode, v.moved, v.filter.day]; };
+  assert.deepEqual(at({ start: '2026-12-01', end: '2026-12-31' }, '&day=2026-12-20'), [today, '2026-12-31', 'within', undefined, '']);
+  assert.deepEqual(at({ start: '2026-11-01', end: '2026-12-01' }), [today, '2027-01-22', 'within', true, '']);
+  assert.deepEqual(at({ start: '2026-12-01', end: '2026-12-31', dateMode: 'exact' }), [today, '2027-01-22', 'within', true, '']);
+});
+test('주말 링크와 며칠 안 링크는 여는 날에 맞춰 날짜를 잡는다', () => {
+  const at = (when: string, day = today) => { const v = fromUrl(new URLSearchParams(`from=SEL&adult=2&max=300000&when=${when}`), day); return v && [v.q.start, v.q.end, v.q.adult, v.filter.maxPrice]; };
+  assert.deepEqual([at('weekend'), at('30'), at('weekend', '2027-01-04'), at('내일')], [['2027-01-01', '2027-01-04', 2, 300000], [today, '2027-01-22', 2, 300000], ['2027-01-08', '2027-01-11', 2, 300000], undefined]);
+});
+test('표 링크에는 마감됐을 때 같은 노선을 다시 찾을 조건이 함께 담긴다', () => {
+  const [h] = byId([deal({ id: 'a b', from: 'ICN', to: 'HND' })], ['a b'], today), p = new URLSearchParams(dealUrl(h, q({ adult: 2 }), 300000));
+  assert.equal(p.get('deal'), 'a b');
+  assert.deepEqual(fromUrl(p, today), newResults(q({ adult: 2, to: 'city:도쿄' }), 300000));
+  assert.equal(new URLSearchParams(dealUrl(h, q({ from: '' }))).get('from'), 'ICN');
+});
+test('맞는 표가 없으면 조건을 하나만 풀었을 때 나오는 표를 알려 준다', () => {
+  const l = [deal({ id: '토', price: 399000 }), deal({ id: '토2', price: 450000, seats: 1 }), deal({ id: '월', departFrom: '2027-01-04', departTo: '2027-01-04', price: 280000, direct: true }), deal({ id: '부산', from: 'PUS', price: 200000 }), deal({ id: '늦게', departFrom: '2027-02-13', departTo: '2027-02-13', price: 250000 })];
+  const at = (o: Partial<Query>, f: Partial<typeof NO_FILTER>) => relax(l, q(o), { ...NO_FILTER, ...f }, today).map((r) => [r.label, r.count, r.low]);
+  assert.deepEqual(at({}, { dow: ['토'], maxPrice: 300000 }), [['떠나는 요일 조건 풀기', 1, 280000], ['기간을 60일로 넓히기', 1, 250000], ['예산을 40만원으로 올리기', 1, 399000], ['다른 출발지까지 보기', 1, 200000]]);
+  // 둘이면 한 자리 남은 표는 세지 않아요.
+  assert.deepEqual(at({ adult: 2, directOnly: true, from: 'ICN' }, { dow: ['토'] }), [['떠나는 요일 조건 풀기', 1, 280000], ['직항 조건 풀기', 1, 399000]]);
+  // 정확한 날짜는 앞뒤 사흘까지 넓혀 봐요. 바꾼 조건을 그대로 열 수 있게 돌려줘요.
+  const [near] = relax(l, q({ dateMode: 'exact', start: '2027-01-03', end: '2027-01-07' }), NO_FILTER, today);
+  assert.deepEqual([near.label, near.count, near.q.dateMode, near.q.start, near.q.end], ['앞뒤 3일까지 넓히기', 3, 'within', '2026-12-31', '2027-01-10']);
+  assert.deepEqual(relax([], q(), NO_FILTER, today), []);
+});
+test('비교표는 총액, 현지 시각, 연차, 짐, 환불을 같은 순서로 놓고, 모르는 것은 모른다고 적는다', () => {
+  const [a, b] = byId([
+    deal({ id: '가', source: 'hanatour', price: 399000, confirmed: true, seats: 3, direct: true, departFrom: '2027-01-08', departTo: '2027-01-08', stayDays: 3, out: { dep: '21:10', arr: '00:20', arrDayOffset: 1 }, back: { dep: '01:20', arr: '05:50' }, collectedAt: '2026-12-23T00:00:00Z' }),
+    deal({ id: '나', price: 299000, departFrom: '2027-01-08', departTo: '2027-01-08', stayDays: 4 }),
+  ], ['가', '나'], today);
+  const rows = compareRows([a, b], q({ adult: 2 }), today), row = (name: string) => rows.find((r) => r.name === name);
+  assert.deepEqual(rows.map((r) => r.name), ['2명 총액', '가는 편', '오는 편', '쓰는 연차', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경', '일반 항공권과', '가격 확인']);
+  assert.deepEqual(row('2명 총액'), { name: '2명 총액', cells: ['798,000원', '598,000원'], best: [false, true] });
+  assert.deepEqual(row('가는 편')?.cells, ['1.8(금) 21:10 출발\n다음 날 00:20 도착', '1.8(금) 출발\n시각은 땡처리닷컴에서 확인']);
+  assert.deepEqual(row('오는 편')?.cells, ['1.10(일) 01:20 현지 출발\n05:50 도착', '1.11(월) 귀국\n시각은 땡처리닷컴에서 확인']);
+  // 다른 표의 값을 모르면 이쪽이 낫다고 하지 않아요.
+  assert.deepEqual(row('쓰는 연차'), { name: '쓰는 연차', cells: ['0일', '비행 시각을 몰라요'], best: [false, false] });
+  assert.deepEqual([row('출발 확정')?.cells, row('남은 좌석')?.cells, row('부치는 짐')?.cells], [['확정', '땡처리닷컴에서 확인'], ['3석', '땡처리닷컴에서 확인'], ['하나투어에서 확인', '땡처리닷컴에서 확인']]);
+  assert.deepEqual(row('환불과 변경')?.cells, ['하나투어에서 확인', '안 되는 경우가 많아요']);
+  // 폭이 좁은 비교표에서는 모르는 칸의 말을 짧게 바꿔요.
+  const brief = compareRows([a, b], q(), today, () => '판매처 확인'), said = (name: string) => brief.find((r) => r.name === name)?.cells[1];
+  assert.deepEqual([said('가는 편'), said('출발 확정'), said('부치는 짐')], ['1.8(금) 출발\n시각은 판매처 확인', '판매처 확인', '판매처 확인']);
+  // 값이 모두 같으면 어느 쪽이 낫다고 표시하지 않아요.
+  assert.deepEqual(compareRows([a, a], q(), today)[0].best, [false, false]);
+});
+test('하루 앞당기거나 늦춘 값은 여행 일수가 같은 표끼리만 견준다', () => {
+  const at = (day: string, price: number, stayDays = 4) => deal({ departFrom: day, departTo: day, price, stayDays });
+  const l = search([at('2027-01-05', 260000, 5), at('2027-01-05', 291000), at('2027-01-06', 249000), at('2027-01-07', 230000, 3), at('2027-01-08', 200000)], q(), today);
+  assert.deepEqual(shiftDay(l, '2027-01-06'), { day: '2027-01-06', stay: 4, price: 249000, before: 42000, after: undefined });
+  assert.deepEqual(shiftDay(l, '2027-01-07'), undefined); // 앞뒤로 견줄 표가 없으면 말하지 않아요
+  assert.equal(shiftDay(l)?.day, undefined); // 날을 고르지 않으면 가장 싼 표가 기준인데, 앞날에 같은 일수가 없어요
 });
 test('많이 싼 표는 일반 항공권보다 싼 비율로 도시마다 하나씩 고르고, 적힌 가격으로 떠날 수 있는 표만 넣는다', () => {
   const at = (price: number, normal: number, o: Partial<Deal> = {}) => deal({ price, usual: { price: normal, airline: '진에어', depart: '2027-01-02', ret: '2027-01-05' }, ...o });
   const l = [at(300000, 400000), at(500000, 1000000, { to: 'GUM' }), at(450000, 500000, { to: 'GUM' }), at(100000, 1000000, { to: 'DAD', confirmed: false }), at(100000, 1000000, { to: 'HAN', departTo: '2027-03-01' }), at(200000, 100000, { to: 'CEB' })];
-  assert.deepEqual(overview(l, q(), today, []).best.map((h) => [h.to, h.price]), [['GUM', 500000], ['KIX', 300000]]);
-  assert.deepEqual(byCity(search(l, q(), today)).map((c) => [c.city, c.save]), [['다낭', 0.9], ['하노이', 0.9], ['세부', 0], ['오사카', 0.25], ['괌', 0.5]]);
+  assert.deepEqual(shelf('save', l).map((h) => [h.to, h.price]), [['GUM', 500000], ['KIX', 300000]]);
+  assert.deepEqual(shelf('save', l, 300000).map((h) => h.to), ['KIX']);
+  assert.deepEqual(grouped(sorted(search(l, q(), today), 'save')).map((c) => [c.city, c.price]), [['하노이', 100000], ['다낭', 100000], ['괌', 500000], ['오사카', 300000], ['세부', 200000]]);
+});
+test('새로 나온 표는 지난번에 다녀간 뒤에 처음 보인 표를 늦게 나온 것부터 고른다', () => {
+  const l = [deal({ to: 'GUM', since: '2026-12-22T05:00:00Z' }), deal({ to: 'FUK', since: '2026-12-22T09:00:00Z' }), deal({ to: 'DAD', since: '2026-12-21T00:00:00Z' }), deal()];
+  assert.deepEqual(shelf('new', l, Infinity, '2026-12-22T00:00:00Z').map((h) => h.to), ['FUK', 'GUM']);
+  assert.deepEqual([shelf('new', l), shelf('new', l, 1, '2026-12-22T00:00:00Z')], [[], []]);
 });
 test('일반 항공권과 견준 말은 실제보다 싸 보이지 않는다', () => {
   assert.deepEqual([undefined, 0.589, 0.004, 0, -0.001, -0.25].map(versus), ['', '일반보다 58% 싸요', '일반과 비슷해요', '일반과 비슷해요', '일반보다 1% 비싸요', '일반보다 25% 비싸요']);
+});
+test('싼 근거에는 무엇과 견준 값인지와 차이를 원 단위로 적고, 카드로만 되는 값이면 카드 이름을 적는다', () => {
+  const at = (price: number, o: object = {}, d: Partial<Deal> = {}) => basis(byId([deal({ id: 'x', price: 249000, usual: { price, airline: '진에어', depart: '2027-01-02', ret: '2027-01-05', ...o }, ...d })], ['x'], today)[0]);
+  assert.deepEqual([at(504200, { card: '롯데카드' }), at(504200, { card: 'IBK기업은행 카드' }), at(300000), at(249000), at(200000), at(300000, {}, { departTo: '2027-01-21' })],
+    ['같은 날짜 롯데카드가보다 255,200원 싸요', '같은 날짜 IBK기업은행 카드가보다 255,200원 싸요', '같은 날짜 일반 항공권보다 51,000원 싸요', '같은 날짜 일반 항공권과 값이 같아요', '같은 날짜 일반 항공권보다 49,000원 비싸요', '이 기간 일반 항공권 최저가보다 51,000원 싸요']);
+  assert.equal(basis(byId([deal({ id: 'x' })], ['x'], today)[0]), '');
+});
+test('새벽에 내리거나 떠나는 표는 현지 날짜로 알려 주고, 가격은 확인한 시각과 함께 보여 준다', () => {
+  const at = (o: Partial<Deal>) => dawnNote(byId([deal({ id: 'x', ...o })], ['x'], today)[0]);
+  assert.deepEqual([at({ out: { dep: '20:55', arr: '00:20', arrDayOffset: 1 }, back: { dep: '01:20', arr: '08:05' } }), at({ out: { dep: '20:55', arr: '23:40' }, back: { dep: '00:40' } }), at({ out: { dep: '09:00', arr: '12:00' }, back: { dep: '13:00' } }), at({})],
+    ['1.3(일) 새벽 도착 · 1.5(화) 새벽 현지 출발', '1.5(화) 새벽 현지 출발', '', '']);
+  assert.equal(checked('2026-12-31T12:10:13Z'), '12.31 21:10 확인');
+});
+test('판매처 화면에서 무엇을 다시 골라야 하는지 알려 준다', () => {
+  const at = (source: Deal['source'], o: Partial<Deal> = {}) => guide(byId([deal({ id: 'x', source, ...o })], ['x'], today)[0]);
+  assert.deepEqual(at('hanatour'), '열린 목록에서 1.2(토) 출발 진에어 표를 고르세요');
+  assert.deepEqual(at('ttang'), '여러 날짜가 함께 나와요. 1.2(토) 출발편을 고르세요');
+  assert.deepEqual(at('ybtour'), '오사카 표가 모두 나와요. 인천 출발, 1.2(토), 진에어 표를 찾으세요');
+  assert.deepEqual(at('kiwi'), '이 표를 예약하는 화면이 바로 열려요');
+  assert.deepEqual(at('myrealtrip'), '1.2(토) ~ 1.5(화)로 맞춰서 열려요. 진에어 표를 고르세요');
+  assert.deepEqual(at('ttang', { departTo: '2027-01-21' }), '여러 날짜가 함께 나와요. 1.2(토) ~ 1.21(목) 가운데 떠날 날을 고르세요');
 });
 test('목록과 공유 글에는 아는 비행 시각만 적고, 날짜를 고르는 표는 파는 기간을 적는다', () => {
   const [fly, pick, home] = byId([
@@ -124,17 +225,42 @@ test('저장한 표와 공유받은 표는 번호로 다시 찾고, 떠날 날�
   assert.deepEqual([[300000, 288000], [300000, 312000], [1, 1]].map(([was, now]) => change(was, now)), ['12,000원 내렸어요', '12,000원 올랐어요', '저장할 때와 같아요']);
   assert.equal(await loadMe(), undefined);
   await saveMe(q({ from: 'PUS', to: 'city:다낭', adult: 2 }));
-  assert.deepEqual(await loadMe(), { from: 'PUS', adult: 2, child: 0, infant: 0 });
+  assert.deepEqual(await loadMe(), { q: { from: 'PUS', adult: 2, child: 0, infant: 0 }, budget: undefined });
+  await saveMe(q({ from: 'PUS' }), 30);
+  assert.equal((await loadMe())?.budget, 30);
 });
-test('예산 막대는 가장 싼 도시에서 시작하고, 가까운 가격의 도시부터 보여 준다', () => {
-  const c = (city: string, price: number, count = 1): CityDeal => ({ city, price, count, soonest: today, unsure: false, bulk: true, save: 0 });
+test('저장한 조건은 오늘부터 찾은 기간이면 날마다 함께 밀리고, 정한 날짜가 지나면 사라진다', async () => {
+  const month = newResults(q({ to: 'city:다낭', adult: 2 }), 300000), fixed = { ...newResults(q({ start: '2027-01-08', end: '2027-01-11' })), sort: 'soon' as const };
+  await toggleCond(month, today, 'A');
+  assert.equal((await toggleCond(fixed, today, 'B')).length, 2);
+  const at = async (day: string) => (await loadConds(day)).map((c) => [c.view.q.start, c.view.q.end, c.view.filter.maxPrice, c.seen]);
+  assert.deepEqual(await at('2027-01-02'), [['2027-01-08', '2027-01-11', 0, 'B'], ['2027-01-02', '2027-02-01', 300000, 'A']]);
+  assert.deepEqual((await at('2027-01-12')).length, 1);
+  // 정렬이나 펼친 상태가 달라도 같은 조건이면 저장한 것으로 봐요.
+  const list = await loadConds(today);
+  assert.deepEqual([condOf(list, { ...month, sort: 'save', shown: 90 }, today)?.seen, condOf(list, newResults(q()), today)], ['A', undefined]);
+  await seeCond(list[1], 'C');
+  assert.deepEqual((await loadConds(today)).map((c) => c.seen), ['B', 'C']);
+  assert.equal((await toggleCond({ ...month, sort: 'save' }, today, 'D')).length, 1);
+});
+test('지난 방문은 30분 안에 다시 열면 그대로고, 처음 온 사람은 없다', async () => {
+  assert.deepEqual([await lastVisit('2027-01-01T00:00:00.000Z'), await lastVisit('2027-01-01T00:20:00.000Z'), await lastVisit('2027-01-01T09:00:00.000Z'), await lastVisit('2027-01-01T09:10:00.000Z')],
+    [undefined, undefined, '2027-01-01T00:20:00.000Z', '2027-01-01T00:20:00.000Z']);
+});
+test('예산 막대는 가장 싼 도시에서 시작하고, 고른 예산은 막대 밖이어도 그대로 둔다', () => {
+  const c = (city: string, price: number, count = 1) => ({ city, price, count }) as CityDeal;
   const cities = [c('가', 205000), c('나', 300000, 2), c('다', 320000, 9), c('라', 340000, 5), c('마', 345000), c('바', 349000), c('사', 1500000)];
   assert.deepEqual(priceRange(cities), { min: 21, max: 100 });
   assert.equal(firstBudget(cities), 35);
   assert.equal(inBudget(cities, 35).length, 6);
-  assert.deepEqual(showcase(cities, 35, 4).map((x) => x.city), ['다', '라', '나', '마']);
+  // 인원을 늘려 싼 표가 빠져도 예산을 몰래 올리지 않아요.
+  assert.deepEqual([priceRange(cities, 15), priceRange(cities, 300), priceRange(cities, 50), priceRange([], 30)], [{ min: 15, max: 100 }, { min: 21, max: 300 }, { min: 21, max: 100 }, { min: 30, max: 30 }]);
   assert.deepEqual([priceRange([]), firstBudget([])], [{ min: 0, max: 0 }, 0]);
   assert.deepEqual([priceRange([c('가', 1200000)]), firstBudget([c('가', 1200000)])], [{ min: 120, max: 120 }, 120]);
+});
+test('출발이 정해진 도시를 싼 순서로 먼저 놓고, 출발 미확정인 도시는 그 뒤에 둔다', () => {
+  const c = (city: string, unsure: boolean) => ({ city, unsure }) as CityDeal;
+  assert.deepEqual(sureFirst([c('옌타이', true), c('다낭', false), c('옌지', true), c('후쿠오카', false)]).map((x) => x.city), ['다낭', '후쿠오카', '옌타이', '옌지']);
 });
 test('만원 단위 가격은 실제보다 싸게 보이지 않는다', () => {
   assert.deepEqual([205000, 315100, 348480, 300000].map(man), ['20.5만원', '31.6만원', '34.9만원', '30만원']);
@@ -146,4 +272,15 @@ test('모든 도시에 스티커가 있고 남는 그림이 없다', () => {
 test('하루가 지난 가격은 언제 확인한 값인지 알린다', () => {
   const at = '2026-12-25T00:00:00Z', after = (hours: number) => outdated(at, Date.parse(at) + hours * 3600_000);
   assert.deepEqual([after(24), after(25), outdated()], ['', '12월 25일 09:00 가격이라 지금은 다를 수 있어요', '']);
+});
+test('고른 조건만 이름표로 보여 주고, 이름표마다 그 조건만 풀 수 있다', () => {
+  const l = conditions(q({ directOnly: true, leave: 1 }), { ...NO_FILTER, dow: ['금', '토'], stay: ['4'], maxPrice: 300000, day: '2027-01-02' });
+  assert.deepEqual(l.map((c) => c.label), ['30만원 이하', '1.2(토) 출발', '금, 토 출발', '4~5일', '직항만', '연차 1일까지']);
+  assert.deepEqual([l[2], l[4], l[5]].map(({ q, f }) => [q, f]), [[undefined, { dow: [] }], [{ directOnly: false }, undefined], [{ leave: undefined }, undefined]]);
+  assert.deepEqual(conditions(q(), NO_FILTER), []);
+});
+test('연차 적은순은 시각을 몰라 셀 수 없는 표를 뒤로 보내고, 새로 나온순은 처음부터 있던 표를 뒤로 보낸다', () => {
+  const day = { departFrom: '2027-01-08', departTo: '2027-01-08', out: { dep: '10:00', arr: '12:00' }, back: { dep: '14:00', arr: '18:00' } };
+  const l = search([deal({ id: '모름', price: 1 }), deal({ id: '이틀', ...day, stayDays: 4, price: 2, since: '2026-12-22T00:00:00Z' }), deal({ id: '하루', ...day, stayDays: 3, price: 3, since: '2026-12-23T00:00:00Z' })], q(), today);
+  assert.deepEqual((['price', 'leave', 'new', 'soon'] as const).map((s) => sorted(l, s).map((h) => h.id)), [['모름', '이틀', '하루'], ['하루', '이틀', '모름'], ['하루', '이틀', '모름'], ['모름', '이틀', '하루']]);
 });

@@ -1,2 +1,4 @@
 /deals.json.gz
   Access-Control-Allow-Origin: *
+/stays.json.gz
+  Access-Control-Allow-Origin: *

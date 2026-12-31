@@ -1,0 +1,124 @@
+[
+ {
+  "gid": 6372709,
+  "name": "퓨전 리조트 다낭",
+  "description": "5성급 · 리조트 · 호아하이 · 다낭 · 베트남",
+  "price": "215,232원/박",
+  "additionalPrice": "세금포함 249,989원/박",
+  "rating": 4.9,
+  "reviewCount": "(429)",
+  "tags": []
+ },
+ {
+  "gid": 1269315,
+  "name": "센터 호텔",
+  "description": "3성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남",
+  "price": "18,242원/박",
+  "additionalPrice": "세금포함 20,889원/박",
+  "rating": 4.1,
+  "reviewCount": "(439)",
+  "tags": [
+   "무료취소"
+  ]
+ },
+ {
+  "gid": 6045524,
+  "name": "레거시 호이안 리조트",
+  "description": "4성급 · 호텔 · 캄 딴 · 호이안 · 베트남",
+  "price": "59,530원/박",
+  "additionalPrice": "세금포함 68,298원/박",
+  "rating": 4.8,
+  "reviewCount": "(752)",
+  "tags": [
+   "무료취소"
+  ]
+ },
+ {
+  "gid": 1402210,
+  "name": "아보라 부티크 호텔",
+  "description": "3성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남",
+  "price": "45,094원/박",
+  "additionalPrice": "세금포함 51,575원/박",
+  "rating": 4.5,
+  "reviewCount": "(472)",
+  "tags": [
+   "무료취소"
+  ]
+ },
+ {
+  "gid": 3665737,
+  "name": "플로렌스 호텔",
+  "description": "3.5성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남",
+  "price": "33,042원/박",
+  "additionalPrice": "세금포함 37,747원/박",
+  "rating": 4.5,
+  "reviewCount": "(176)",
+  "tags": [
+   "무료취소"
+  ]
+ },
+ {
+  "gid": 1238999,
+  "name": "반다 호텔",
+  "description": "4성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남",
+  "price": "69,007원/박",
+  "additionalPrice": "세금포함 79,153원/박",
+  "rating": 4.7,
+  "reviewCount": "(1,015)",
+  "tags": []
+ },
+ {
+  "gid": 1543047,
+  "name": "골든 로터스 호텔",
+  "description": "3.5성급 · 호텔 · 오행산 · 다낭 · 베트남",
+  "price": "52,393원/박",
+  "additionalPrice": "세금포함 60,208원/박",
+  "rating": 4.7,
+  "reviewCount": "(145)",
+  "tags": []
+ },
+ {
+  "gid": 7367721,
+  "name": "솔 라이트 호텔 다낭",
+  "description": "3성급 · 호텔 · 오행산 · 다낭 · 베트남",
+  "price": "23,676원/박",
+  "additionalPrice": "세금포함 27,215원/박",
+  "rating": 0,
+  "reviewCount": "(0)",
+  "tags": []
+ },
+ {
+  "gid": 1621798,
+  "name": "코지 다낭 부티크 호텔",
+  "description": "3.5성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남",
+  "price": "75,392원/박",
+  "additionalPrice": "세금포함 86,576원/박",
+  "rating": 4.8,
+  "reviewCount": "(271)",
+  "tags": [
+   "무료취소"
+  ]
+ },
+ {
+  "gid": 3529679,
+  "name": "다낭 노보텔 프리미어 한리버",
+  "description": "5성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남",
+  "price": null,
+  "additionalPrice": null,
+  "rating": 4.5,
+  "reviewCount": "(1,035)",
+  "tags": []
+ },
+ {
+  "gid": 5905201,
+  "name": "[특가] 신라 모노그램 다낭",
+  "description": "5성급 · 호텔 · 디엔반 · 베트남",
+  "price": "138,424원/박",
+  "additionalPrice": "세금포함 158,487원/박",
+  "rating": 4.8,
+  "reviewCount": "(358)",
+  "tags": [
+   "무료취소"
+  ]
+ }
+]

@@ -11,6 +11,7 @@ export function useStack<T extends object>(first: () => T, isSheet: (v: T) => bo
   const spots = useRef<number[]>([]);
   const target = useRef<number>();
   const leaving = useRef(false);
+  const after = useRef<() => void>();
   const set = (next: typeof nav) => { now.current = next; setNav(next); };
   const pageAt = () => {
     const { list, at } = now.current;
@@ -32,9 +33,11 @@ export function useStack<T extends object>(first: () => T, isSheet: (v: T) => bo
         return set({ list: [first()], at: 0 });
       }
       if (!isSheet(list[at])) spots.current[at] = scrollY;
-      const next = Math.min(e.state.at, list.length - 1);
+      const next = Math.min(e.state.at, list.length - 1), then = after.current;
       target.current = spots.current[next] ?? 0;
       set({ list, at: next });
+      after.current = undefined;
+      then?.();
     };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
@@ -57,10 +60,11 @@ export function useStack<T extends object>(first: () => T, isSheet: (v: T) => bo
     if (toTop) { spots.current[i] = 0; target.current = 0; }
     set({ list: list.map((v, k) => (k === i ? { ...v, ...p } : v)), at });
   }, []);
-  /** 버튼을 빠르게 두 번 눌러도 한 번만 돌아가서 앱 밖으로 나가지 않아요. */
-  const pop = useCallback((steps = 1) => {
+  /** 버튼을 빠르게 두 번 눌러도 한 번만 돌아가서 앱 밖으로 나가지 않아요. then은 돌아간 다음에 해요. */
+  const pop = useCallback((steps = 1, then?: () => void) => {
     if (leaving.current) return;
     leaving.current = true;
+    after.current = then;
     history.go(-steps);
   }, []);
   const at = pageAt();

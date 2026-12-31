@@ -6,7 +6,8 @@ import { SOURCES } from '../shared/sources.ts';
 import { airlines, applyFilter, NO_FILTER, STAYS, TIMES, type Filter, type List } from './filter.ts';
 import { priceRange } from './budget.ts';
 import { man, passengerLabel } from './format.ts';
-import { Range } from './Home.tsx';
+import { useApi } from './api.ts';
+import { Flags, Range } from './Home.tsx';
 import { Icon, Sticker } from './Sticker.tsx';
 
 /** 브라우저의 dialog를 써서 초점 가두기와 되돌리기, Esc 닫기를 맡겨요. 시트 안에서 더 들어간 화면에는 exit을 줘요. */
@@ -205,29 +206,38 @@ export function PassengerSheet({ q, done }: { q: Query; done: (p: Partial<Query>
   );
 }
 
-export function FilterSheet({ hits, value, done }: { hits: Hit[]; value: Filter; done: (f: Filter) => void }) {
-  const [f, setF] = useState(value);
-  const { min, max } = priceRange(hits), cap = f.maxPrice ? f.maxPrice / 10000 : max;
-  const toggle = (k: List, v: string) =>
-    setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
+/** 필터 조건 묶음. 시트와, 넓은 화면의 왼쪽 칸이 같이 써요. */
+export function Filters({ q, patch, f, set, hits }: { q: Query; patch: (p: Partial<Query>) => void; f: Filter; set: (f: Filter) => void; hits: Hit[] }) {
+  const top = priceRange(hits), { min, max } = priceRange(hits, f.maxPrice ? f.maxPrice / 10000 : undefined), cap = f.maxPrice ? f.maxPrice / 10000 : max;
+  const toggle = (k: List, v: string) => set({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
   const group = (title: string, k: List, items: [string, string][], hint?: string) => (
     <section><h3>{title}</h3>{hint && <p className="hint">{hint}</p>}<div className={k === 'dow' ? 'week' : 'wrap'}>{items.map(([v, label]) => (
       <button key={v} className="chip" aria-pressed={f[k].includes(v)} onClick={() => toggle(k, v)}>{label}</button>))}</div></section>
   );
   const uniq = (l: string[]) => [...new Set(l)].sort();
-  const n = applyFilter(hits, f).length;
   return (
     <>
-      <div className="body">
-        {group('떠나는 요일', 'dow', [...'월화수목금토일'].map((d) => [d, d]))}
-        {hits.some((h) => h.stayDays) && group('여행 일수', 'stay', STAYS.map(([k, l]) => [k, l]), hits.some((h) => !h.stayDays) ? '일수를 고르면 며칠 일정인지 알려 주는 표만 나와요' : undefined)}
-        {hits.some((h) => h.out?.dep) && group('가는 편 출발 시간', 'time', TIMES.map(([k, l]) => [k, l]), hits.some((h) => !h.out?.dep) ? '시간을 고르면 비행 시간을 알려 주는 표만 나와요' : undefined)}
-        {max > min && <section className="cap"><h3>1인 최대 가격 <b>{f.maxPrice ? `${cap}만원` : '제한 없음'}</b></h3>
-          <Range name="max-price" label="1인 최대 가격" value={cap} min={min} max={max} say={f.maxPrice ? `${cap}만원 이하` : '제한 없음'} set={(n) => setF({ ...f, maxPrice: n >= max ? 0 : n * 10000 })} /></section>}
-        {group('파는 곳', 'source', uniq(hits.map((h) => h.source)).map((s) => [s, SOURCES[s as Hit['source']].name]))}
-        {group('항공사', 'airline', uniq(hits.flatMap(airlines)).map((a) => [a, a]))}
-      </div>
-      <footer className="two"><button className="btn sub" onClick={() => setF(NO_FILTER)}>초기화</button><button className="btn wide" onClick={() => done(f)}>표 {n}개 보기</button></footer>
+      {max > min && <section className="cap"><h3>1인 최대 가격 <b>{f.maxPrice ? `${cap}만원` : '제한 없음'}</b></h3>
+        <Range name="max-price" label="1인 최대 가격" value={cap} min={min} max={max} say={f.maxPrice ? `${cap}만원 이하` : '제한 없음'} set={(n) => set({ ...f, maxPrice: n >= max && n >= top.max ? 0 : n * 10000 })} /></section>}
+      <section><h3>표 조건</h3><Flags q={q} patch={patch} /></section>
+      {group('떠나는 요일', 'dow', [...'월화수목금토일'].map((d) => [d, d]))}
+      {hits.some((h) => h.stayDays) && group('여행 일수', 'stay', STAYS.map(([k, l]) => [k, l]), hits.some((h) => !h.stayDays) ? '일수를 고르면 며칠 일정인지 알려 주는 표만 나와요' : undefined)}
+      {hits.some((h) => h.out?.dep) && group('가는 편 출발 시간', 'time', TIMES.map(([k, l]) => [k, l]), hits.some((h) => !h.out?.dep) ? '시간을 고르면 비행 시각을 알려 주는 표만 나와요' : undefined)}
+      {group('파는 곳', 'source', uniq([...hits.map((h) => h.source), ...f.source]).map((s) => [s, SOURCES[s as Hit['source']]?.name ?? s]))}
+      {group('항공사', 'airline', uniq([...hits.flatMap(airlines), ...f.airline]).map((a) => [a, a]))}
+    </>
+  );
+}
+
+export function FilterSheet({ q: asked, value, done }: { q: Query; value: Filter; done: (f: Filter, q: Query) => void }) {
+  const [f, setF] = useState(value), [q, setQ] = useState(asked);
+  const { data } = useApi('search', q), kept = useRef<Hit[]>([]);
+  if (data) kept.current = data.hits;
+  const n = applyFilter(kept.current, f).length;
+  return (
+    <>
+      <div className="body"><Filters q={q} patch={(p) => setQ({ ...q, ...p })} f={f} set={setF} hits={kept.current} /></div>
+      <footer className="two"><button className="btn sub" onClick={() => { setF(NO_FILTER); setQ({ ...q, directOnly: false, sureOnly: false, cheaperOnly: false, bulkOnly: false, leave: undefined }); }}>초기화</button><button className="btn wide" onClick={() => done(f, q)}>표 {n.toLocaleString('ko-KR')}개 보기</button></footer>
     </>
   );
 }

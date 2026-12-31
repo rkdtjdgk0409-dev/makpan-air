@@ -6,5 +6,6 @@ dist-web
 data/deals.json.gz
 data/*.tmp
 data/fares.json.gz
+data/stays.json.gz
 data/refresh.json
 .wrangler

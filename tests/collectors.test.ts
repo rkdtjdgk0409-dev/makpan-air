@@ -60,6 +60,8 @@ test('하나투어 목록을 읽고, 출발이 확정되지 않은 표를 구분
   assert.equal(d.url, 'https://www.hanatour.com/trp/air/CHPC0AIR0233M200?cityTabCd=JP&cityId=KIX&depPlcCd=PUS&depDt=20270102&arrDt=20270102&mktAlCd=7C');
   assert.deepEqual([e, f].map((x) => [x.to, x.price, x.confirmed]), [['KOJ', 357900, false], ['KIX', 391000, false]]);
   assert.deepEqual([d.notes?.length, f.notes?.length, f.notes?.[1], rest], [1, 3, '최소 출발 인원은 2명이에요', []]);
+  // 한 명부터면 알려 줄 것이 없어요.
+  assert.equal(e.notes?.some((n) => n.startsWith('최소 출발 인원')), false);
 });
 test('온라인투어에서 예약할 수 있는 표만 읽는다', () => {
   const [d, ...rest] = parseOnlinetour(JSON.parse(read('onlinetour', 'json')), 'AS', 'now');

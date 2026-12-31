@@ -41,6 +41,8 @@ export interface Deal {
   usual?: Usual;
   url: string;
   collectedAt: string;
+  /** 우리 목록에 처음 나온 시각. 처음부터 있던 표는 몰라서 비워요. */
+  since?: string;
 }
 
 export interface Usual {
@@ -74,6 +76,8 @@ export interface Query {
   bulkOnly: boolean;
   /** 같은 날짜의 일반 항공권 최저가보다 싼 땡처리 표만 봐요. 견줄 값이 없는 표는 빠져요. */
   cheaperOnly: boolean;
+  /** 쓸 수 있는 연차 일수. 비우면 따지지 않고, 정하면 연차를 셀 수 없는 표(비행 시각을 모르는 표)는 빠져요. */
+  leave?: number;
 }
 
 export interface Hit extends Deal {
@@ -103,34 +107,26 @@ export interface SearchResponse {
 /** 도시 하나로 묶은 요약 */
 export interface CityDeal {
   city: string;
-  /** 이 도시 표 중 가장 싼 값 */
-  price: number;
   count: number;
-  /** 이 도시로 떠날 수 있는 가장 빠른 날. 가장 싼 표의 날짜와 다를 수 있어요. */
-  soonest: string;
-  /** 최저가로 파는 표가 모두 출발 미확정이면 true */
+  /** 대표로 보여 줄 표. 가격 낮은순으로 묶었으면 가장 싼 표예요. */
+  low: Hit;
+  /** 대표 표의 값과, 그 표가 출발 미확정인지 */
+  price: number;
   unsure: boolean;
   /** 여행사 땡처리 표가 하나라도 있으면 true */
   bulk: boolean;
-  /** 같은 날짜의 일반 항공권보다 가장 많이 싼 표의 비율. 0.25면 25% 싸고, 더 싼 표가 없으면 0이에요. */
-  save: number;
 }
 
 /** 첫 화면에 쓰는 요약. 도착지를 뺀 나머지 조건으로 계산해요. */
 export interface Overview {
-  /** total, wall, soon이 땡처리 표만 센 값이면 true. 땡처리 표가 없는 조건에서는 일반 항공권을 세요. */
+  /** hits에 땡처리 표만 담았으면 true. 땡처리 표가 없는 조건에서는 일반 항공권을 담아요. */
   bulk: boolean;
-  /** 같은 날짜의 일반 항공권 최저가보다 싼 땡처리 표만 센 값이면 true. 그런 표가 하나도 없으면 땡처리 표를 모두 세요. */
+  /** 같은 날짜의 일반 항공권 최저가보다 싼 땡처리 표만 담았으면 true. 그런 표가 하나도 없으면 땡처리 표를 모두 담아요. */
   cheaper: boolean;
-  total: number;
-  /** 첫 화면에 보여 줄 도시, 가격 낮은순 */
-  wall: CityDeal[];
+  /** 첫 화면에 쓰는 표, 가격 낮은순. 예산에 맞춰 고르는 것은 화면에서 해요. */
+  hits: Hit[];
   /** 일반 항공권까지 모두 센 도시. 도착지를 고를 때 가격을 보여 줘요. */
   cities: CityDeal[];
-  /** 2주 안에만 떠날 수 있는 표. 도시마다 가장 싼 것 하나씩, 출발 빠른순 */
-  soon: Hit[];
-  /** 일반 항공권보다 많이 싼 표. 도시마다 하나씩, 많이 싼순 */
-  best: Hit[];
   regular: RegularFare[];
   collectedAt?: string;
 }

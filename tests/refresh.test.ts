@@ -7,7 +7,7 @@ import type { Deal, SourceId, SourceStatus } from '../shared/types.ts';
 
 process.env.COLLECTOR_GAP_MS = '0';
 const DIR = process.env.DATA_DIR = mkdtempSync(`${tmpdir()}/refresh-`);
-const { collectOne, collectDue, due, IDS, shrunk } = await import('../server/store.ts');
+const { collectOne, collectDue, due, IDS, markNew, shrunk } = await import('../server/store.ts');
 const { default: timer } = await import('../cron/worker.ts');
 
 const fixture = readFileSync(new URL('fixtures/onlinetour.json', import.meta.url), 'utf8');
@@ -35,6 +35,26 @@ test('새 목록이 갑자기 확 줄면 지난 표를 두고, 지난 표가 하
   const taken = await answering(() => collectOne('onlinetour', [], last(old(200, 25))));
   assert.equal(taken.status.ok, true);
   assert.ok(taken.deals.length > 0 && taken.deals.length < 60);
+});
+
+test('처음 본 땡처리 표에만 본 시각을 적고, 번호가 바뀌어도 일정과 항공사, 가격이 같으면 같은 표로 본다', () => {
+  const l = old(20, 1).map((d, i) => ({ ...d, price: 1000 + i }));
+  const marked = markNew([{ ...l[0], since: undefined }, { ...l[1], id: '새 번호' }, { ...l[2], id: '새 표', price: 5 }, ...l.slice(3)], [{ ...l[0], since: '어제' }, ...l.slice(1)], '지금');
+  assert.deepEqual(marked.slice(0, 4).map((d) => d.since), ['어제', undefined, '지금', undefined]);
+  assert.equal(markNew([l[0]], [], '지금')[0].since, undefined); // 견줄 지난 목록이 없으면 모두 새 표로 보이지 않게 비워요
+});
+
+test('한꺼번에 많이 나온 표는 덜 읽혔다가 돌아온 것이라 새 표로 세지 않는다', () => {
+  const l = old(300, 1).map((d, i) => ({ ...d, price: 1000 + i })), count = (missing: number) => markNew(l, l.slice(missing), '지금').filter((d) => d.since).length;
+  assert.deepEqual([count(30), count(31), count(200)], [30, 0, 0]);
+});
+
+test('다시 모을 때 처음 본 표를 가리고, 다른 판매처에서 이미 본 표는 새 표로 세지 않는다', async () => {
+  const again = async (known: Deal[], before: Deal[]) => (await answering(() => collectOne('onlinetour', known, last(before)))).deals;
+  const fresh = (l: Deal[]) => l.filter((d) => d.since).map((d) => d.id), [first] = await again([], []);
+  assert.equal(first.since, undefined); // 처음 모을 때는 언제 나온 표인지 몰라요
+  assert.deepEqual(fresh(await again([], old(3, 1))), [first.id]);
+  assert.deepEqual(fresh(await again([{ ...first, id: '하나투어 표', source: 'hanatour' }], old(3, 1))), []);
 });
 
 test('때가 된 판매처만 다시 묻고, 실패가 이어지면 덜 묻는다', () => {

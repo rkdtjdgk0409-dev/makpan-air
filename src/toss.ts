@@ -3,15 +3,22 @@ import type { MouseEvent } from 'react';
 /** 토스 앱 안에서는 토스 SDK를, 일반 브라우저에서는 브라우저 기능을 써요. */
 const sdk = 'ReactNativeWebView' in globalThis ? () => import('@apps-in-toss/web-framework') : undefined;
 
-/** seller를 주면 표를 보러 나간 것으로 기록해요. 콘솔에서 이 이벤트를 전환 지표로 골라요. */
-export async function openOutside(e: MouseEvent<HTMLAnchorElement>, seller?: string) {
+type Params = Record<string, string | number | boolean | undefined>;
+/** 지금 보는 검색의 번호와 들어온 길. 뒤에 남기는 기록에 함께 담아서, 어떤 조건이 판매처까지 이어졌는지 봐요. */
+let visit = { search_id: '', entry: '' };
+export const entering = (entry: string) => { visit = { search_id: Math.random().toString(36).slice(2, 10), entry }; };
+/** 쓰임새를 남겨요. 토스 앱 안에서만 남고 토스 콘솔에서 봐요. 누구인지 알 수 있는 것은 담지 않아요. */
+export const track = (log_name: string, params: Params = {}, how: 'click' | 'impression' = 'click') => {
+  sdk?.().then(({ Analytics }) => Analytics[how]({ log_name, ...visit, ...params })).catch(() => {});
+};
+
+/** 토스 안에서는 토스가 바깥 브라우저를 열게 해요. */
+export async function openOutside(e: MouseEvent<HTMLAnchorElement>) {
   if (!sdk) return;
   const url = e.currentTarget.href;
   e.preventDefault();
   try {
-    const { Analytics, Device } = await sdk();
-    if (seller) Analytics.click({ log_name: 'open_seller', seller })?.catch(() => {});
-    await Device.openURL(url);
+    await (await sdk()).Device.openURL(url);
   } catch {
     window.location.href = url;
   }
@@ -33,7 +40,7 @@ export async function write(key: string, value: string) {
 
 /** 공유받은 링크로 열었는데 토스가 조건을 주소에 옮겨 주지 않았으면, 처음 연 링크에서 가져와요. */
 export async function adoptLink() {
-  if (!sdk || /[?&](deal|trip)=/.test(location.search)) return;
+  if (!sdk || /[?&](deal|compare|start|when)=/.test(location.search)) return;
   const params = (await sdk()).Environment.initialURL.split('?')[1];
   if (params) history.replaceState(null, '', `?${params}`);
 }

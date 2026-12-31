@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import config from '../vite.config.ts';
 import { CITY_PAGES } from '../shared/cities.ts';
+import { isBulk, search } from '../shared/search.ts';
+import type { Deal } from '../shared/types.ts';
+import { applyFilter } from '../src/filter.ts';
 import { cityPage } from '../src/landing.ts';
+import { fromUrl } from '../src/view.ts';
 
 interface Site { name?: string; transformIndexHtml?: (html: string) => string; generateBundle?: (this: { emitFile: (f: { fileName: string; source: string }) => void }) => void }
 const website = () => (config as unknown as (env: { mode: string }) => { plugins: Site[] })({ mode: 'web' }).plugins.find((p) => p.name === 'website')!;
@@ -29,6 +33,20 @@ test('robots.txt와 사이트맵은 canonical과 같은 주소를 가리킨다',
   const url = /canonical" href="([^"]+)"/.exec(site.transformIndexHtml!(readFileSync('index.html', 'utf8')))![1];
   assert.match(files['sitemap.xml'], new RegExp(`<loc>${url}</loc>`));
   assert.match(files['robots.txt'], new RegExp(`Sitemap: ${url}sitemap.xml`));
+});
+
+test('숙소 가격은 모아 둔 것이 있을 때 함께 올리고, 토스 앱에서도 받을 수 있다', () => {
+  const files: Record<string, string> = {};
+  website().generateBundle!.call({ emitFile: (f) => { files[f.fileName] = f.source; } });
+  assert.equal('stays.json.gz' in files, existsSync('data/stays.json.gz'));
+  for (const f of ['deals', 'stays']) assert.match(readFileSync('web/_headers', 'utf8'), new RegExp(`^/${f}\\.json\\.gz\\n  Access-Control-Allow-Origin: \\*$`, 'm'));
+});
+
+test('첫 HTML은 지금 스타일에 있는 모양만 쓴다', () => {
+  const html = website().transformIndexHtml!(readFileSync('index.html', 'utf8')), css = readFileSync('src/style.css', 'utf8');
+  // 머리글이 화면 끝까지 이어지려면 폭을 정하는 상자가 머리글 안에 있어야 해요.
+  assert.match(html, /<header class="appbar"><div><b>막판항공권<\/b><\/div><\/header>/);
+  for (const name of new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(' ')))) assert.ok(css.includes(`.${name}`), name);
 });
 
 test('검색 확인 파일은 주소가 바뀌어 돌려보내지 않게 확장자 없는 복사본도 함께 올린다', () => {
@@ -62,8 +80,53 @@ test('도시별 페이지는 그 도시의 가격을 담고, 사이트맵과 첫
   }
 });
 
+const now = Date.parse('2027-01-01T00:00:00Z');
+const flight = (o: Partial<Deal> = {}): Deal => ({
+  id: 'x', source: 'hanatour', airline: '진에어', from: 'ICN', to: 'DAD', departFrom: '2027-01-08', departTo: '2027-01-08', trip: 'round', stayDays: 4, price: 300000, seats: 9, url: '', collectedAt: '2026-12-31T12:10:00Z', ...o,
+});
+const page = (l: Deal[]) => cityPage(l.map((d, i) => ({ ...d, id: `d${i}` })), 'danang', '다낭', 'https://x.test/', now);
+const text = (html: string) => html.replace(/<style>.*?<\/style>|<script.*?<\/script>/gs, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('도시 페이지 맨 위의 조건 링크는 날짜가 지나지 않고, 적힌 개수가 앱에서 열리는 땡처리 수와 같다', () => {
+  const l = [flight(), flight({ seats: 1, price: 250000 }), flight({ from: 'PUS', departFrom: '2027-01-20', departTo: '2027-01-20' }), flight({ price: 900000, departFrom: '2027-02-20', departTo: '2027-02-20' }), flight({ source: 'kiwi', price: 200000 })];
+  const html = page(l), asks = [...html.matchAll(/<a class="ask" href="([^"]+)"><b>[^<]+<\/b><span>([\d,]+)개/g)];
+  assert.ok(asks.length >= 3 && html.indexOf('class="ask"') < html.indexOf('<table'));
+  for (const [, href, n] of asks) {
+    assert.match(href, /when=/);
+    const v = fromUrl(new URLSearchParams(href.replaceAll('&amp;', '&').slice(2)), '2027-01-01')!;
+    assert.equal(applyFilter(search(l, v.q, '2027-01-01'), v.filter).filter(isBulk).length, +n.replace(',', ''), href);
+  }
+});
+test('도시 페이지는 출발지와 인원마다 자리가 남은 표를 세고, 그 인원이 살 수 있는 최저가를 적는다', () => {
+  const html = page([flight(), flight({ seats: 1, price: 250000 }), flight({ from: 'GMP', seats: 2 }), flight({ from: 'PUS', seats: 3 }), flight({ from: 'PUS', seats: 3, minPeople: 2, price: 280000 })]);
+  const row = (from: string) => [...html.matchAll(/<tr>(.*?)<\/tr>/gs)].map((m) => text(m[1]).trim()).find((t) => t.startsWith(`${from} `));
+  assert.deepEqual([row('서울'), row('부산')], ['서울 3개 250,000원~ 2개 300,000원~ 1개 300,000원~', '부산 1개 300,000원~ 2개 280,000원~ 없음']);
+});
+test('도시 페이지는 출발이 정해진 표를 최저가로 내세우고, 더 싼 미확정 표가 있으면 그렇게 적는다', () => {
+  const l = [flight({ confirmed: true }), flight({ confirmed: false, price: 200000 })];
+  assert.match(text(page(l)), /왕복 30만원 부터 .*300,000원 표 가 출발이 정해진 표 가운데 가장 싸요/);
+  assert.match(text(page([l[0]])), /300,000원 표 가 가장 싸요/);
+  assert.match(text(page([l[1]])), /200,000원 표 가 가장 싸요\. 출발은 아직 확정되지 않았어요/);
+  // 두 명부터 파는 더 싼 표는 둘이 갈 때의 값이라고 따로 적고, 두 명으로 열어요.
+  const both = page([l[0], flight({ minPeople: 2, price: 250000 })]);
+  assert.match(text(both), /둘이 가면 1인 250,000원부터예요/);
+  assert.match(both, /adult=2[^"]*" rel="nofollow"><b>1\.8\(금\) ~ 1\.11\(월\)<\/b><b class="won">250,000원<\/b><span>[^<]*2명부터/);
+  assert.doesNotMatch(text(page([l[0]])), /둘이 가면/);
+});
+test('도시 페이지는 새벽에 내리는 표의 비율을 비행 시각이 나온 표에서만 세고, 없으면 없다고 적는다', () => {
+  const at = (arr?: string, arrDayOffset = 0) => flight({ out: arr ? { dep: '20:00', arr, arrDayOffset } : undefined });
+  assert.match(text(page([...Array(6).fill(at('00:20', 1)), ...Array(4).fill(at('12:00')), ...Array(30).fill(at())])), /비행 시각이 나온 표 10개 가운데 60%가 밤 10시에서 새벽 6시 사이에 내려요/);
+  assert.match(text(page(Array(10).fill(at('12:00')))), /비행 시각이 나온 표 10개는 모두 새벽 6시에서 밤 10시 사이에 내려요/);
+  assert.doesNotMatch(text(page([at()])), /비행 시각이 나온 표/);
+});
+test('도시 페이지는 목록을 만든 시각과 표마다 확인한 시각을 나눠 적는다', () => {
+  const t = text(page([flight(), flight({ departFrom: '2027-01-15', departTo: '2027-01-15', collectedAt: '2026-12-31T23:00:00Z' })]));
+  assert.match(t, /1월 1일 09:00에 만든 목록이에요/);
+  assert.match(t, /12\.31 21:10 확인/);
+  assert.match(t, /1\.1 08:00 확인/);
+});
+
 test('판매처에서 온 글자는 페이지에 태그로 들어가지 않는다', () => {
-  const now = Date.parse('2027-01-01T00:00:00Z');
   const deal = { id: 'a"<b', source: 'ttang' as const, airline: '<script>x</script>', from: 'ICN', to: 'KIX', departFrom: '2027-01-10', departTo: '2027-01-10', trip: 'round' as const, stayDays: 3, price: 100000, url: '', collectedAt: '2027-01-01T00:00:00Z' };
   const html = cityPage([deal], 'osaka', '오사카', 'https://x.test/', now);
   assert.doesNotMatch(html, /<script>x|a"<b/);

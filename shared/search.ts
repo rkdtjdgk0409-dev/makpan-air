@@ -2,6 +2,7 @@ import type { CityDeal, Deal, Hit, Leg, Overview, Query, RegularFare } from './t
 import { cityOf, FAR, isKorea, place } from './places.ts';
 import { SOURCES } from './sources.ts';
 import { addDays, diffDays } from './dates.ts';
+import { leaveDays } from './leave.ts';
 
 const max = (a: string, b: string) => (a > b ? a : b);
 const min = (a: string, b: string) => (a < b ? a : b);
@@ -33,6 +34,9 @@ function departures(deal: Deal, q: Query, today: string): [string, string] | und
 const toHit = (deal: Deal, [depart, last]: [string, string]): Hit =>
   ({ ...deal, depart, last, ret: deal.stayDays ? addDays(depart, deal.stayDays - 1) : undefined });
 
+/** 가격 낮은순. 값이 같으면 출발이 정해진 표, 그다음은 빨리 떠나는 표예요. */
+export const byLow = (a: Hit, b: Hit) => a.price - b.price || +(a.confirmed === false) - +(b.confirmed === false) || a.depart.localeCompare(b.depart);
+
 export function search(deals: Deal[], q: Query, today: string): Hit[] {
   const seatsNeeded = q.adult + q.child;
   const hits: Hit[] = [];
@@ -47,9 +51,12 @@ export function search(deals: Deal[], q: Query, today: string): Hit[] {
     if (deal.minPeople && seatsNeeded < deal.minPeople) continue;
     if (deal.seats !== undefined && deal.seats < seatsNeeded) continue;
     const days = departures(deal, q, today);
-    if (days) hits.push(toHit(deal, days));
+    if (!days) continue;
+    const hit = toHit(deal, days);
+    if (q.leave !== undefined && (leaveDays(hit) ?? Infinity) > q.leave) continue;
+    hits.push(hit);
   }
-  return hits.sort((a, b) => a.price - b.price || a.depart.localeCompare(b.depart));
+  return hits.sort(byLow);
 }
 
 /** 저장하거나 공유받은 표를 번호로 찾아요. 이제 팔지 않는 표는 빠져요. */
@@ -57,37 +64,35 @@ export const byId = (deals: Deal[], ids: string[], today: string): Hit[] =>
   deals.filter((d) => ids.includes(d.id) && d.departTo >= today).map((d) => toHit(d, [max(d.departFrom, today), d.departTo]));
 
 /** 여행사 땡처리 표인지. 아니면 누구에게나 파는 일반 항공권이에요. */
-const isBulk = (d: Deal) => !!SOURCES[d.source].bulk;
+export const isBulk = (d: Deal) => !!SOURCES[d.source].bulk;
 /** 같은 날짜의 일반 항공권 최저가보다 싼 비율. 더 비싸면 음수이고, 견줄 값이 없으면 undefined예요. */
 export const saving = (d: Deal) => d.usual && (d.usual.price - d.price) / d.usual.price;
-const isCheaper = (d: Deal) => (saving(d) ?? 0) > 0;
+export const isCheaper = (d: Deal) => (saving(d) ?? 0) > 0;
 /** 일반 항공권보다 많이 싼순. 견줄 값이 없는 표는 뒤로 가요. */
 export const bySaving = (a: Deal, b: Deal) => (saving(b) ?? -Infinity) - (saving(a) ?? -Infinity) || a.price - b.price;
 
-/** 도시마다 최저가와 표 수를 세요. 가격 낮은순으로 돌려줘요. */
-export function byCity(hits: Hit[]): CityDeal[] {
+/** 도시마다 하나로 묶어요. 받은 순서에서 처음 나온 표가 그 도시의 대표이고, 도시도 그 순서로 돌려줘요. */
+export function grouped(hits: Hit[]): CityDeal[] {
   const m = new Map<string, CityDeal>();
   for (const h of hits) {
-    const city = cityOf(h.to), c = m.get(city), unsure = h.confirmed === false, bulk = isBulk(h), save = Math.max(0, saving(h) ?? 0);
-    m.set(city, c
-      ? { city, count: c.count + 1, price: Math.min(c.price, h.price), soonest: min(c.soonest, h.depart), unsure: h.price === c.price ? c.unsure && unsure : h.price < c.price ? unsure : c.unsure, bulk: c.bulk || bulk, save: Math.max(c.save, save) }
-      : { city, count: 1, price: h.price, soonest: h.depart, unsure, bulk, save });
+    const city = cityOf(h.to), c = m.get(city);
+    if (c) { c.count++; c.bulk ||= isBulk(h); } else m.set(city, { city, count: 1, price: h.price, unsure: h.confirmed === false, bulk: isBulk(h), low: h });
   }
-  return [...m.values()].sort((a, b) => a.price - b.price || b.count - a.count);
+  return [...m.values()];
+}
+/** 도시마다 최저가와 표 수를 세요. 가격 낮은순으로 돌려줘요. */
+export const byCity = (hits: Hit[]) => grouped([...hits].sort(byLow)).sort((a, b) => a.price - b.price || b.count - a.count);
+
+/** 앞세울 표. 일반 항공권보다 싼 땡처리 표, 그런 표가 없으면 땡처리 표, 그것도 없으면 모두예요. */
+export function leading(all: Hit[]) {
+  const special = all.filter(isBulk), cheaper = special.filter(isCheaper), hits = [cheaper, special].find((l) => l.length) ?? all;
+  return { bulk: hits !== all, cheaper: hits === cheaper, hits };
 }
 
-/** 첫 화면 요약. 도착지 조건은 쓰지 않아요. 땡처리 앱이라서 땡처리 표가 있으면 그것만 앞세워요. */
+/** 첫 화면에 쓰는 표. 도착지 조건은 쓰지 않아요. */
 export function overview(deals: Deal[], q: Query, today: string, regular: RegularFare[]): Overview {
-  const all = search(deals, { ...q, to: '' }, today), special = all.filter(isBulk), cheaper = special.filter(isCheaper);
-  const hits = [cheaper, special].find((l) => l.length) ?? all;
-  // 첫 화면에 바로 보여 주는 표는 출발이 정해지고, 고른 기간 안에서만 파는 것만 골라요. 그래야 적힌 가격으로 정말 떠날 수 있어요.
-  const five = (l: Hit[]) => {
-    const seen = new Set<string>();
-    return l.filter((h) => h.confirmed !== false && !seen.has(cityOf(h.to)) && seen.add(cityOf(h.to))).slice(0, 5);
-  };
-  const soon = five(hits.filter((h) => diffDays(today, h.departTo) <= 14)).sort((a, b) => a.depart.localeCompare(b.depart) || a.price - b.price);
-  const best = five(cheaper.filter((h) => h.last === h.departTo).sort(bySaving));
-  return { bulk: hits !== all, cheaper: hits === cheaper, total: hits.length, wall: byCity(hits), cities: byCity(all), soon, best, regular, collectedAt: hits.map((h) => h.collectedAt).sort()[0] };
+  const all = search(deals, { ...q, to: '' }, today), first = leading(all);
+  return { ...first, cities: byCity(all), regular, collectedAt: first.hits.map((h) => h.collectedAt).sort()[0] };
 }
 
 const hour = (l?: Leg) => (l?.dep ? +l.dep.slice(0, 2) : undefined);
