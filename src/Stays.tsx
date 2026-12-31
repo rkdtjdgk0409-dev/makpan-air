@@ -6,6 +6,7 @@ import { firstNights, nightsOf, pickStays, roomsFor, STAY_CITIES, stayLink, type
 import { useStays } from './api.ts';
 import { checked, won } from './format.ts';
 import { dots } from './Row.tsx';
+import { StayMap } from './StayMap.tsx';
 import { Icon } from './Sticker.tsx';
 import { openOutside, track } from './toss.ts';
 
@@ -34,7 +35,7 @@ export function useRooms(h: Hit, q: Query) {
 type Rooms = ReturnType<typeof useRooms>;
 
 export function StaySection({ h, q, stay }: { h: Hit; q: Query; stay: Rooms }) {
-  const { city, nights, now, choose, rooms, each, lowest, at, picks } = stay, box = useRef<HTMLElement>(null), any = picks.length > 0;
+  const { city, nights, now, choose, rooms, each, lowest, at, picks } = stay, box = useRef<HTMLElement>(null), any = picks.length > 0, mapped = picks.some((p) => p.hotel.at);
   // 숙소가 화면에 보인 것까지 세어야, 본 사람 가운데 몇이 눌렀는지 알 수 있어요.
   useEffect(() => {
     if (!any || !box.current) return;
@@ -60,9 +61,9 @@ export function StaySection({ h, q, stay }: { h: Hit; q: Query; stay: Rooms }) {
       {picks.length > 0 && <>
         {h.confirmed === false && <p className="hint">출발이 아직 확정되지 않은 표라서, 무료취소 되는 방이 있는 곳만 골랐어요.</p>}
         <ul className="stays">
-          {picks.map(({ why, gid, hotel, total, free }) => (
+          {picks.map(({ why, gid, hotel, total, free }, i) => (
             <li key={gid}><a href={stayLink(gid, now.in, now.out, q)} target="_blank" rel="noreferrer" onClick={(e) => { track('open_stay', { why, nights: now.kind, city }); openOutside(e); }}>
-              <em>{WHY[why]}</em>
+              <em>{mapped && <i>{i + 1}</i>}{WHY[why]}</em>
               <b>{hotel.name}<Icon name="out" size={16} /></b>
               <span>{dots([hotel.grade, hotel.area, `평점 ${hotel.rating}`, `후기 ${hotel.reviews.toLocaleString('ko-KR')}개`])}</span>
               <span>{dots([hotel.km !== undefined && `공항에서 ${hotel.km}km`, hotel.checkIn && `입실 ${hotel.checkIn}부터`, free && '무료취소 되는 방 있음'])}</span>
@@ -71,6 +72,7 @@ export function StaySection({ h, q, stay }: { h: Hit; q: Query; stay: Rooms }) {
             </a></li>
           ))}
         </ul>
+        {mapped && <StayMap city={city} picks={picks} />}
         <p className="hint">숙소는 마이리얼트립에서 따로 예약해요. 항공권과 묶인 상품이 아니라서, 항공편이 취소돼도 숙소는 따로 취소해야 해요. 항공권 예약이 확정된 다음에 잡으세요.</p>
         <p className="hint">세금을 더한 두 명 방 가격이에요. {at && `${checked(at)}했어요. `}취소 기한과 새벽 입실은 마이리얼트립에서 확인하세요.</p>
       </>}

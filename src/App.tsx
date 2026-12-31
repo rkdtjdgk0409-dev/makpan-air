@@ -22,10 +22,9 @@ import { ShareApp } from './Share.tsx';
 import { entering, track } from './toss.ts';
 import { compareUrl, dealUrl, fromUrl, newResults, plainQuery, toUrl, type ResultsView, type Sort } from './view.ts';
 
-/** go는 첫 화면에서 도시를 찾는 시트예요. 고르면 바로 그 도시의 표가 열려요. */
-type SheetView = { name: Field | 'edit' | 'go' | 'filter' | 'share' } | { name: 'region'; region: string; go: boolean };
+type SheetView = { name: Field | 'edit' | 'filter' | 'share' } | { name: 'region'; region: string };
 type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | { name: 'compare'; ids: string[]; q: Query };
-const TITLES = { from: '출발지', to: '도착지', go: '가고 싶은 도시', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기' };
+const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기' };
 const isSheet = (v: PageView | SheetView): v is SheetView => v.name in TITLES;
 /** 토스가 위쪽 막대를 그려 주지 않는 곳. 미리보기와 웹사이트에서는 직접 그려요. */
 const OUTSIDE = import.meta.env.MODE === 'preview' || import.meta.env.MODE === 'web';
@@ -49,8 +48,11 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   const [q, setQ] = useState<Query>(() => list?.q ?? (page.name === 'compare' ? page.q : { ...plainQuery(today), ...me?.q }));
   /** 손님이 고른 1인 예산(만원). 고르지 않았으면 여섯 곳 이상 갈 수 있는 금액에서 시작해요. */
   const [picked, setPicked] = useState(() => (list?.filter.maxPrice ? list.filter.maxPrice / 10000 : me?.budget));
+  /** 첫 화면의 검색 칸에서 고른 도착지. 스티커를 눌러 본 도시가 검색 칸에 남지 않게 따로 기억해요. */
+  const aim = useRef('');
   const patch = (p: Partial<Query>) => {
     setQ((o) => ({ ...o, ...p }));
+    if (p.to !== undefined && page.name === 'home') aim.current = p.to;
     if ('from' in p || 'adult' in p) saveMe({ ...q, ...p }, picked);
   };
   const waiting = useRef<ReturnType<typeof setTimeout>>();
@@ -79,9 +81,9 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   const cities = useMemo(() => byCity(info?.hits ?? []), [info]), range = priceRange(cities, picked);
   const budget = picked ?? firstBudget(cities), regular = info?.regular ?? [];
 
-  // 결과 화면의 조건과 예산은 첫 화면으로 돌아가도 이어져요.
+  // 결과 화면의 조건과 예산은 첫 화면으로 돌아가도 이어져요. 도착지만 검색 칸에서 고른 대로 둬요.
   const asked = page.name === 'results' ? String(toParams(page.q)) : '', cap = page.name === 'results' ? page.filter.maxPrice / 10000 : 0;
-  useEffect(() => { if (page.name === 'results') setQ(page.q); }, [asked]);
+  useEffect(() => { if (page.name === 'results') setQ(page.q); else if (page.name === 'home') setQ((o) => ({ ...o, to: aim.current })); }, [asked, page.name]);
   useEffect(() => { if (cap && cap !== budget) setPicked(cap); }, [cap]);
 
   const locked = sheets.length > 0;
@@ -111,10 +113,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
     <Detail key={view.hit.id} view={view} today={today} show={show(view.q, view.cap)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} beside={beside} />
   );
   const compare = (l: Hit[], query: Query) => { track('compare', { count: l.length }); push({ name: 'compare', ids: l.map((h) => h.id), q: query }); };
-  /** 예산을 직접 고른 손님만 찾는 도시에도 예산을 걸어요. */
-  const visit = (to: string) => go(newResults({ ...q, to }, picked ? picked * 10000 : 0), 'city_search');
   const form = { q, patch, open: (name: Field) => push({ name }) };
-  const mine = newResults({ ...q, to: '' }, budget * 10000);
 
   return (
     <Tools.Provider value={tools}>
@@ -123,20 +122,22 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
           <div>
             {canPop && <button onClick={() => pop()} aria-label="뒤로"><Icon name="back" size={24} /></button>}
             <b>막판항공권</b>
-            {page.name !== 'picks' && saved > 0 && <PicksLink picks={picks} saved={saved} open={() => push({ name: 'picks' })} />}
+            {page.name !== 'picks' && page.name !== 'home' && saved > 0 && <PicksLink picks={picks} saved={saved} open={() => push({ name: 'picks' })} />}
           </div>
         </header>
       )}
       {page.name === 'home' && (
-        <Home q={q} patch={patch} open={(name) => { patch({ to: '' }); push({ name }); }} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} cities={cities} budget={budget} range={range} setBudget={setBudget}
-          shelf={shelf} setShelf={setShelf} last={last} run={(p, sort, view) => go({ ...newResults({ ...q, ...p }, budget * 10000, sort), ...view }, 'home')} show={show(q, budget * 10000)} today={today}
-          picks={picks} saved={saved} openPicks={() => push({ name: 'picks' })} openShare={() => push({ name: 'share' })} kept={kept(mine)} keep={() => keep(mine)} bare={!OUTSIDE} />
+        <Home {...form} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} cities={cities} budget={budget} range={range} setBudget={setBudget}
+          shelf={shelf} setShelf={setShelf} last={last} run={(p, sort, view) => go({ ...newResults({ ...q, ...p }, budget * 10000, sort), ...view }, 'home')}
+          // 예산을 직접 고른 손님이 찾을 때만 예산을 걸어요. 처음에 놓인 예산은 손님이 정한 값이 아니에요.
+          search={() => go(newResults(q, picked ? picked * 10000 : 0), 'search_form')} show={show(q, budget * 10000)} today={today}
+          picks={picks} conds={conds.length} openPicks={() => push({ name: 'picks' })} openShare={() => push({ name: 'share' })} />
       )}
       {page.name === 'results' && (
         <div className={wide ? 'panes' : undefined}>
           {wide && (
             <aside className="pane" aria-label="검색 조건">
-              <SearchForm {...form} lean run={() => patchPage({ ...newResults(q, page.filter.maxPrice), tab: undefined, over: undefined, moved: undefined }, true)} action="이 조건으로 찾기" />
+              <SearchForm {...form} place="pane" run={() => patchPage({ ...newResults(q, page.filter.maxPrice), tab: undefined, over: undefined, moved: undefined }, true)} action="이 조건으로 찾기" />
               <PaneFilters view={page} change={patchPage} />
             </aside>
           )}
@@ -163,13 +164,10 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
       {sheets.map((v) => isSheet(v) && (
         <Sheet key={v.name} title={v.name === 'region' ? v.region : TITLES[v.name]} close={() => pop()} exit={v.name === 'region' ? () => pop(2) : undefined}>
           {v.name === 'share' && <ShareApp />}
-          {v.name === 'edit' && (page.name === 'results'
-            ? <SearchForm {...form} run={() => { patchPage({ ...newResults(q, page.filter.maxPrice), tab: undefined, over: undefined, moved: undefined }, true); pop(); }} />
-            : <SearchForm {...form} action={q.to ? `${toLabel(q.to)} 표 보기` : '이 조건으로 보기'} run={() => pop(1, q.to ? () => visit(q.to) : undefined)} />)}
+          {v.name === 'edit' && page.name === 'results' && <SearchForm {...form} place="sheet" run={() => { patchPage({ ...newResults(q, page.filter.maxPrice), tab: undefined, over: undefined, moved: undefined }, true); pop(); }} />}
           {v.name === 'from' && <OriginSheet value={q.from} pick={(from) => { patch({ from }); pop(); }} />}
-          {v.name === 'to' && <PlaceSheet from={q.from} value={q.to} cities={info?.cities} pick={(to) => { patch({ to }); pop(); }} more={(region) => push({ name: 'region', region, go: false })} />}
-          {v.name === 'go' && <PlaceSheet from={q.from} value="-" cities={info?.cities} pick={(to) => pop(1, () => visit(to))} more={(region) => push({ name: 'region', region, go: true })} />}
-          {v.name === 'region' && <RegionSheet region={v.region} from={q.from} value={v.go ? '-' : q.to} cities={info?.cities} pick={(to) => { if (v.go) return pop(2, () => visit(to)); patch({ to }); pop(2); }} />}
+          {v.name === 'to' && <PlaceSheet from={q.from} value={q.to} cities={info?.cities} pick={(to) => { patch({ to }); pop(); }} more={(region) => push({ name: 'region', region })} />}
+          {v.name === 'region' && <RegionSheet region={v.region} from={q.from} value={q.to} cities={info?.cities} pick={(to) => { patch({ to }); pop(2); }} />}
           {v.name === 'dates' && <Calendar q={q} today={today} done={(p) => { patch(p); pop(); }} />}
           {v.name === 'people' && <PassengerSheet q={q} done={(p) => { patch(p); pop(); }} />}
           {v.name === 'filter' && page.name === 'results' && <FilterSheet q={page.q} value={page.filter} done={(filter, query) => { patchPage({ ...newResults(query), sort: page.sort, grouped: page.grouped, filter, tab: undefined, over: undefined, moved: undefined }, true); pop(); }} />}

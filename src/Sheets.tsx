@@ -219,7 +219,7 @@ export function Filters({ q, patch, f, set, hits }: { q: Query; patch: (p: Parti
     <>
       {max > min && <section className="cap"><h3>1인 최대 가격 <b>{f.maxPrice ? `${cap}만원` : '제한 없음'}</b></h3>
         <Range name="max-price" label="1인 최대 가격" value={cap} min={min} max={max} say={f.maxPrice ? `${cap}만원 이하` : '제한 없음'} set={(n) => set({ ...f, maxPrice: n >= max && n >= top.max ? 0 : n * 10000 })} /></section>}
-      <section><h3>표 조건</h3><Flags q={q} patch={patch} /></section>
+      <section><h3>표 조건</h3><Flags q={q} patch={patch} leave /></section>
       {group('떠나는 요일', 'dow', [...'월화수목금토일'].map((d) => [d, d]))}
       {hits.some((h) => h.stayDays) && group('여행 일수', 'stay', STAYS.map(([k, l]) => [k, l]), hits.some((h) => !h.stayDays) ? '일수를 고르면 며칠 일정인지 알려 주는 표만 나와요' : undefined)}
       {hits.some((h) => h.out?.dep) && group('가는 편 출발 시간', 'time', TIMES.map(([k, l]) => [k, l]), hits.some((h) => !h.out?.dep) ? '시간을 고르면 비행 시각을 알려 주는 표만 나와요' : undefined)}

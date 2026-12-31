@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs';
 import { byCity, byId, grouped, overview, search } from '../shared/search.ts';
 import { CITIES, citiesIn, cityIn, POPULAR, toLabel } from '../shared/places.ts';
 import { parseQuery, toParams } from '../shared/query.ts';
-import { firstBudget, inBudget, priceRange, sureFirst } from '../src/budget.ts';
+import { firstBudget, inBudget, priceRange, showcase, sureFirst } from '../src/budget.ts';
 import { shelves } from '../src/shelves.ts';
 import { applyFilter, conditions, NO_FILTER, sorted } from '../src/filter.ts';
 import { basis, checked, dawnNote, guide, man, outdated, shareText, versus, whenLines } from '../src/format.ts';
@@ -257,6 +257,13 @@ test('예산 막대는 가장 싼 도시에서 시작하고, 고른 예산은 �
   assert.deepEqual([priceRange(cities, 15), priceRange(cities, 300), priceRange(cities, 50), priceRange([], 30)], [{ min: 15, max: 100 }, { min: 21, max: 300 }, { min: 21, max: 100 }, { min: 30, max: 30 }]);
   assert.deepEqual([priceRange([]), firstBudget([])], [{ min: 0, max: 0 }, 0]);
   assert.deepEqual([priceRange([c('가', 1200000)]), firstBudget([c('가', 1200000)])], [{ min: 120, max: 120 }, 120]);
+});
+test('첫 화면의 스티커는 예산에 가까운 도시를 표가 많은 순으로 고르고, 출발 미확정인 도시로는 모자란 자리만 채운다', () => {
+  const c = (city: string, price: number, count = 1, unsure = false) => ({ city, price, count, unsure }) as CityDeal;
+  const names = (l: CityDeal[], budget: number, n: number) => showcase(l, budget, n).map((x) => x.city);
+  const cities = [c('가', 205000), c('나', 300000, 2), c('다', 320000, 9), c('라', 340000, 5), c('마', 345000), c('바', 349000), c('사', 1500000)];
+  assert.deepEqual(names(cities, 35, 4), ['다', '라', '나', '마']);
+  assert.deepEqual(names([c('가', 320000, 9, true), c('나', 300000), c('다', 205000), c('라', 360000)], 35, 6), ['나', '다', '가']);
 });
 test('출발이 정해진 도시를 싼 순서로 먼저 놓고, 출발 미확정인 도시는 그 뒤에 둔다', () => {
   const c = (city: string, unsure: boolean) => ({ city, unsure }) as CityDeal;

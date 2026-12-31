@@ -2,10 +2,10 @@ import { createContext, useContext } from 'react';
 import type { CityDeal, Hit } from '../shared/types.ts';
 import { cityOf, isKorea } from '../shared/places.ts';
 import { short } from '../shared/dates.ts';
-import { saving } from '../shared/search.ts';
+import { saving, tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { MAX_COMPARE } from './compare.ts';
-import { basis, checked, dawnNote, md, won } from './format.ts';
+import { basis, checked, dawnNote, md, versus, whenLines, won } from './format.ts';
 import { change } from './kept.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 
@@ -28,7 +28,7 @@ export function CompareButton({ h, label }: { h: Hit; label?: boolean }) {
 }
 
 /** 한 항목이 두 줄로 갈라지지 않게 붙여요. */
-export const dots = (l: (string | false | undefined)[]) => l.flatMap((t) => (t ? t.replaceAll(' ', '\u00a0') : [])).join(' · ');
+export const dots = (l: (string | false | undefined)[], by = ' · ') => l.flatMap((t) => (t ? t.replaceAll(' ', '\u00a0') : [])).join(by);
 
 /** '1.6(수) → 1.10(일)'. 날짜를 고르는 표는 파는 기간과 일수예요. */
 export function days(h: Hit, exact = false) {
@@ -37,11 +37,12 @@ export function days(h: Hit, exact = false) {
 }
 const span = (l: Hit['out'], name: string) => l?.dep && `${name} ${l.dep}${l.arr ? ` → ${l.arr}` : ''}`;
 
+/** 서울에서 떠나면 국제선은 인천, 국내선은 김포가 보통이라 아닐 때만 적어요. */
+const leaves = (h: Hit, from: string) => (!from || (from === 'SEL' && (h.from === 'GMP') !== isKorea(h.to))) && `${cityOf(h.from)} 출발`;
+const few = (h: Hit) => h.seats !== undefined && h.seats < 10 && `${h.seats}석 남음`;
 /** 표를 고를 때 먼저 알아야 하는 것. 출발이 정해지지 않은 표는 눈에 띄게 적어요. */
 export function facts(h: Hit, from: string) {
-  // 서울에서 떠나면 국제선은 인천, 국내선은 김포가 보통이라 아닐 때만 적어요.
-  const far = !from || (from === 'SEL' && (h.from === 'GMP') !== isKorea(h.to));
-  return dots([far && `${cityOf(h.from)} 출발`, ...h.airline.split(', '), h.direct === undefined ? '' : h.direct ? '직항' : '경유', h.confirmed && '출발 확정', h.seats !== undefined && h.seats < 10 && `${h.seats}석 남음`, !!h.minPeople && h.minPeople > 1 && `${h.minPeople}명부터`]);
+  return dots([leaves(h, from), ...h.airline.split(', '), h.direct === undefined ? '' : h.direct ? '직항' : '경유', h.confirmed && '출발 확정', few(h), !!h.minPeople && h.minPeople > 1 && `${h.minPeople}명부터`]);
 }
 
 /** 도시 한 줄. 대표 표의 날짜와 가격, 할인이에요. from은 그 표가 도시에서 가장 싼 표일 때, best는 그 도시가 목록에서 가장 쌀 때예요. count를 주면 좌석 대신 표가 몇 개인지 적어요. */
@@ -92,6 +93,21 @@ export function DealRow({ h, open, from, exact, best, mixed, was, on }: Props) {
       <SaveButton h={h} />
       <CompareButton h={h} />
     </div>
+  );
+}
+
+/** 첫 화면의 표 한 줄. 도시 스티커를 앞세우고, 표를 열기 전에 볼 것만 적어요. */
+export function StickerRow({ h, today, from, open }: { h: Hit; today: string; from: string; open: () => void }) {
+  const src = SOURCES[h.source], save = saving(h), side = versus(save);
+  const about = dots([...h.airline.split(', '), leaves(h, from), h.direct && '직항', !src.bulk && '일반 항공권', few(h)], ', ');
+  // 귀국일 확인은 거의 모든 표에 해당해서 상세에서 알리고, 짧은 일정은 날짜로 이미 보여요.
+  const mind = dots(tradeoffs(h, today).filter((t) => t !== '귀국일 확인 필요' && t !== '짧은 일정').slice(0, 3), ', ');
+  return (
+    <button className="row" onClick={open}>
+      <Sticker city={cityOf(h.to)} size={56} />
+      <span className="what"><b>{cityOf(h.to)}</b>{whenLines(h).map((l) => <span key={l}>{l}</span>)}<span>{about}{mind && ', '}<em>{mind}</em></span></span>
+      <span className="how"><Price n={h.price} from={h.priceIsFrom} />{side && <span className={save! > 0 ? 'good' : ''}>{side}</span>}<span>{src.name}</span></span>
+    </button>
   );
 }
 

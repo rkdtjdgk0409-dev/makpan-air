@@ -7,7 +7,7 @@ import { nightsOf, pickStays, roomsFor, stayLink, type StayCity } from '../share
 import type { Deal, Hit } from '../shared/types.ts';
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'stays-'));
-const { collectStays, loadStays, parseStays, toAsk } = await import('../server/stays.ts');
+const { collectStays, loadStays, parseStays, saveStays, toAsk } = await import('../server/stays.ts');
 
 const listed = JSON.parse(readFileSync(new URL('fixtures/stays.json', import.meta.url), 'utf8'));
 const hit = (o: Partial<Hit> = {}): Hit => ({
@@ -68,7 +68,7 @@ test('숙소 모으기는 목록을 묻고 위치는 숙소마다 한 번만 물
     const { params } = JSON.parse(init!.body as string);
     asked.push(`${params.name} ${params.arguments.gid ?? params.arguments.checkIn}`);
     // 상세는 글자로만 답해요.
-    const detail = { location: { latitude: 16.03514, longitude: 108.230485 }, rooms: [{ ratePlan: { checkInTime: '14:00:00' } }] };
+    const detail = { location: { latitude: 16.03514, longitude: 108.230485, address: 'Nai Nam 8, Hai Chau District, 8, Da Nang, VNM, 베트남, 550000' }, rooms: [{ ratePlan: { checkInTime: '14:00:00' } }] };
     const result = params.name === 'searchStays' ? { structuredContent: { stays: listed } } : { content: [{ type: 'text', text: JSON.stringify(detail) }] };
     return new Response(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: 1, result })}\n\n`);
   };
@@ -77,12 +77,34 @@ test('숙소 모으기는 목록을 묻고 위치는 숙소마다 한 번만 물
     assert.deepEqual(await collectStays(deals, 3, now, 0), { asked: 1, failed: 0, spots: 2 });
     const { 다낭: city } = await loadStays();
     assert.deepEqual(Object.keys(city.dates), ['2027-01-05~2027-01-08']);
-    assert.deepEqual(Object.values(city.hotels).map((h) => [h.name, h.km, h.checkIn]).sort((a, b) => Number(!!b[1]) - Number(!!a[1]))[0].slice(1), [3.5, '14:00']);
+    // 지도에 찍을 위치와, 구글 지도에서 찾을 주소도 남겨요. 주소에 섞인 번호와 나라 이름은 틀린 것이 많아서 빼요.
+    assert.deepEqual(Object.values(city.hotels).filter((h) => h.at).map((h) => [h.at, h.address, h.km, h.checkIn]), Array(2).fill([[16.03514, 108.230485], 'Nai Nam 8, Hai Chau District, Da Nang', 3.8, '14:00']));
+    // 공항 위치를 고치면, 이미 위치를 아는 숙소의 거리도 다음번에 다시 재요.
+    for (const h of Object.values(city.hotels)) if (h.at) h.km = 99;
+    await saveStays({ 다낭: city });
+    // 물을 날짜가 남아 있어도 절반까지는 위치부터 물어요. 위치를 알아야 지도와 '공항에서 가까운 곳'이 나와요.
+    const more = [...deals, { ...deals[0], id: 'b', departFrom: '2027-01-06', departTo: '2027-01-06' }];
+    assert.deepEqual(await collectStays(more, 2, now + 60_000, 0), { asked: 1, failed: 0, spots: 1 });
+    assert.deepEqual(asked.slice(3).map((a) => a.split(' ')[0]), ['getStayDetail', 'searchStays']);
     // 값이 새것이면 날짜는 안 묻고, 남은 숙소의 위치만 이어서 물어요. 떠난 뒤에는 모두 지워요.
-    await collectStays(deals, 9, now + 60_000, 0);
-    assert.equal(asked.filter((a) => a.startsWith('searchStays')).length, 1);
+    await collectStays(more, 9, now + 60_000, 0);
+    assert.deepEqual(asked.filter((a) => a.startsWith('searchStays')), ['searchStays 2027-01-05', 'searchStays 2027-01-06']);
     assert.equal(new Set(asked).size, asked.length);
-    await collectStays([], 9, Date.parse('2027-01-06T00:00:00Z'), 0);
+    assert.deepEqual([...new Set(Object.values((await loadStays()).다낭.hotels).map((h) => h.km))], [3.8]);
+    await collectStays([], 9, Date.parse('2027-01-07T00:00:00Z'), 0);
     assert.deepEqual(await loadStays(), { 다낭: { hotels: {}, dates: {} } });
+  } finally { globalThis.fetch = real; }
+});
+test('숙소 위치를 하나도 못 받아도 모은 가격은 남는다', async () => {
+  const real = globalThis.fetch, many = Array.from({ length: 24 }, (_, i) => ({ ...listed.find((s: { gid: number }) => s.gid === 3665737), gid: i + 1 }));
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    const result = JSON.parse(init!.body as string).params.name === 'searchStays' ? { structuredContent: { stays: many } } : { isError: true, content: [{ type: 'text', text: '잠시 뒤에 다시' }] };
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
+  };
+  try {
+    const deals: Deal[] = [{ ...hit(), departFrom: '2027-01-05', departTo: '2027-01-05', stayDays: 4 }];
+    assert.deepEqual(await collectStays(deals, 40, Date.parse('2027-01-01T00:00:00Z'), 0), { asked: 1, failed: 0, spots: 0 });
+    assert.equal((await loadStays()).다낭.dates['2027-01-05~2027-01-08'].offers.length, 24);
   } finally { globalThis.fetch = real; }
 });

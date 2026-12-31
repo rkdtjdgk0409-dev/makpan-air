@@ -2,22 +2,20 @@ import { useId, type CSSProperties } from 'react';
 import type { CityDeal, Hit, Overview, Query, RegularFare } from '../shared/types.ts';
 import { cityOf, fromLabel, toLabel } from '../shared/places.ts';
 import { addDays } from '../shared/dates.ts';
-import { weekendOf } from '../shared/leave.ts';
 import { cityLinks, INTRO, TERMS } from './about.ts';
-import { inBudget, sureFirst } from './budget.ts';
+import { inBudget, showcase } from './budget.ts';
 import { NO_FILTER } from './filter.ts';
-import { condLine, dateLabel, man, outdated, passengerLabel, seenAt, together } from './format.ts';
+import { dateLabel, man, outdated, passengerLabel, seenAt, together } from './format.ts';
 import { Loosen } from './Loosen.tsx';
-import { PicksLink } from './Picks.tsx';
-import { CityRow, DealRow } from './Row.tsx';
-import { newOnes, shelves } from './shelves.ts';
+import { PicksPill } from './Picks.tsx';
+import { StickerRow } from './Row.tsx';
+import { shelves } from './shelves.ts';
 import { Icon, Sticker } from './Sticker.tsx';
-import { SPAN, type ResultsView, type Sort } from './view.ts';
+import type { ResultsView, Sort } from './view.ts';
 
 export type Field = 'from' | 'to' | 'dates' | 'people';
 interface FormProps { q: Query; patch: (p: Partial<Query>) => void; open: (v: Field) => void }
-interface Props extends Omit<FormProps, 'open'> {
-  open: (v: 'edit' | 'go') => void;
+interface Props extends FormProps {
   info?: Overview; busy: boolean; failed: boolean; retry: () => void;
   /** 땡처리 표가 있는 도시. 가격 낮은순 */
   cities: CityDeal[];
@@ -28,13 +26,12 @@ interface Props extends Omit<FormProps, 'open'> {
   shelf: Sort; setShelf: (s: Sort) => void;
   /** 지난번에 다녀간 시각 */
   last?: string;
+  /** 예산 안의 표 보기 */
   run: (p?: Partial<Query>, sort?: Sort, view?: Partial<ResultsView>) => void;
+  /** 검색 칸에 고른 조건으로 찾기 */
+  search: () => void;
   show: (h: Hit, regular: RegularFare[]) => void;
-  today: string; picks: Hit[]; saved: number; openPicks: () => void;
-  /** 지금 조건을 저장했는지, 저장하거나 지우기 */
-  kept: boolean; keep: () => void;
-  /** 토스 안에서는 위쪽 막대가 없어서 저장한 표 단추를 여기에 그려요. */
-  bare: boolean;
+  today: string; picks: Hit[]; conds: number; openPicks: () => void;
 }
 
 /** 만원 단위 막대. 홈의 예산과 필터의 최대 가격이 같이 써요. */
@@ -49,44 +46,43 @@ export function Range({ name, label, value, min, max, say, set }: { name: string
   );
 }
 
-function Hero({ q, patch, info, busy, today, cities, budget, range: { min, max }, setBudget }: Props & { info: Overview }) {
-  const trip = q.trip === 'round' ? '왕복' : '편도', reach = inBudget(cities, budget).length, old = outdated(info.collectedAt);
+function Hero({ q, patch, info, busy, today, cities, budget, range: { min, max }, setBudget, run }: Props & { info: Overview }) {
+  const trip = q.trip === 'round' ? '왕복' : '편도', old = outdated(info.collectedAt);
   if (!cities.length) {
     return (
-      <div className="none" aria-busy={busy}>
-        <h1>이 조건으로는<br />나온 표가 없어요</h1>
-        <Loosen q={q} filter={NO_FILTER} today={today} go={(r) => patch(r.q)} />
+      <div aria-busy={busy}>
+        <div className="none"><h1>이 조건으로는<br />나온 표가 없어요</h1><Sticker city="none" size={92} now /></div>
+        <Loosen q={{ ...q, to: '' }} filter={NO_FILTER} today={today} go={(r) => patch({ ...r.q, to: q.to })} />
       </div>
     );
   }
+  const reach = inBudget(cities, budget).length, shown = showcase(cities, budget, reach > 6 ? 5 : 6), rest = reach - shown.length;
   const low = cities[0].price, up = Math.ceil(low / 10000);
   return (
     <div className="live" aria-busy={busy}>
-      <h1>{trip} <span className="tag">{budget}만원</span>으로<br />{reach ? <>갈 수 있는 여행지 {reach}곳</> : <>갈 수 있는 {info.bulk ? '땡처리가' : '곳이'} 아직 없어요</>}</h1>
-      {!reach && <p className="lead">1인당 {man(low - budget * 10000)}을 올리면 {together(q)} 갈 수 있어요</p>}
+      <h1>{trip} <span className="tag">{budget}만원</span>이면<br />{reach ? `${reach}곳에 갈 수 있어요` : `갈 수 있는 ${info.bulk ? '땡처리가' : '곳이'} 없어요`}</h1>
+      <p className="lead">{reach ? `${info.cheaper ? '일반 항공권보다 싼 땡처리' : `${q.from ? cityOf(q.from) : '전국'} 출발 ${info.bulk ? '땡처리 ' : ''}표`} ${info.hits.length.toLocaleString('ko-KR')}개 중 1인 최저가예요`
+        : `1인당 ${man(low - budget * 10000)}을 올리면 ${together(q)} 갈 수 있어요`}</p>
       {old && <p className="lead">{old}</p>}
       <Range name="budget" label={`1인 ${trip} 예산`} value={budget} min={min} max={max} say={`${budget}만원, ${reach}곳`} set={setBudget} />
-      <p className="ends" aria-hidden="true"><span>{min}만원</span><span>1인 {trip} 예산</span><span>{max}만원</span></p>
-      {!reach && <button className="btn light" onClick={() => setBudget(up)}>예산을 {up}만원으로 올리기</button>}
+      <p className="ends" aria-hidden="true"><span>{min}만원</span><span>{max}만원</span></p>
+      {!reach ? <button className="btn light" onClick={() => setBudget(up)}>예산을 {up}만원으로 올리기</button> : (
+        <ul className="wall" style={{ '--rows': cities.length > 3 ? 2 : 1 } as CSSProperties}>
+          {shown.map((c) => (
+            <li key={c.city}><button onClick={() => run({ to: `city:${c.city}` })} aria-label={`${c.city} ${man(c.price)}부터, 표 ${c.count}개${c.unsure ? ', 최저가는 출발 미확정' : ''}`}>
+              <Sticker city={c.city} size={92} now />
+              <span className="tag"><span>{c.city}</span><b>{man(c.price)}<small>~</small></b></span>
+            </button></li>
+          ))}
+          {rest > 0 && <li key="rest"><button className="rest" onClick={() => run({ to: '' })}>{rest}곳<br />더 보기</button></li>}
+        </ul>
+      )}
     </div>
   );
 }
 
-/** 자주 쓰는 조건. 한 번 누르면 켜지고 다시 누르면 꺼져요. */
-function Quick({ q, patch, today, open }: Pick<Props, 'q' | 'patch' | 'today' | 'open'>) {
-  const w = weekendOf(today), weekend = q.dateMode === 'within' && q.start === w.start && q.end === w.end;
-  return (
-    <div className="quick" role="group" aria-label="자주 쓰는 조건">
-      <button className="chip" aria-pressed={weekend} onClick={() => patch({ dateMode: 'within', ...(weekend ? { start: today, end: addDays(today, SPAN) } : { start: w.start, end: w.end }) })}>{w.name}</button>
-      <button className="chip" aria-pressed={q.leave === 1} onClick={() => patch({ leave: q.leave === 1 ? undefined : 1 })}>연차 하루</button>
-      <button className="chip" aria-pressed={q.adult === 2 && !q.child} onClick={() => patch(q.adult === 2 && !q.child ? { adult: 1, infant: 0 } : { adult: 2, child: 0, infant: 0 })}>둘이 가기</button>
-      <button className="chip" onClick={() => open('edit')}>전체 조건</button>
-    </div>
-  );
-}
-
-/** lean은 바로 아래에 필터가 따로 있는 넓은 화면이에요. 같은 조건을 두 번 보여 주지 않아요. */
-export function SearchForm({ q, patch, open, run, action, lean }: FormProps & { run: () => void; action?: string; lean?: boolean }) {
+/** 첫 화면에서는 켜고 끄는 조건만 보여 줘요. sheet는 연차까지 고르는 시트, pane은 바로 아래에 필터가 따로 있는 넓은 화면이에요. */
+export function SearchForm({ q, patch, open, run, action, place = 'home' }: FormProps & { run: () => void; action?: string; place?: 'home' | 'sheet' | 'pane' }) {
   return (
     <section className="form" aria-label="항공권 검색">
       <div className="trip" role="group" aria-label="여정">
@@ -103,22 +99,23 @@ export function SearchForm({ q, patch, open, run, action, lean }: FormProps & { 
         <button onClick={() => open('dates')}><span>{q.dateMode === 'within' ? '이 기간 안에서' : q.trip === 'round' ? '가는 날과 오는 날' : '가는 날'}</span><b>{dateLabel(q)}</b></button>
         <button onClick={() => open('people')}><span>인원</span><b>{passengerLabel(q)}</b></button>
       </div>
-      {!lean && <Flags q={q} patch={patch} />}
+      {place !== 'pane' && <Flags q={q} patch={patch} leave={place === 'sheet'} />}
       <button className="btn wide" onClick={run}>{action ?? '항공권 검색'}</button>
     </section>
   );
 }
 
-/** 켜고 끄는 조건과 연차. 검색 조건과 필터가 같이 써요. */
-export function Flags({ q, patch }: Pick<FormProps, 'q' | 'patch'>) {
+/** 켜고 끄는 조건. leave면 쓸 수 있는 연차도 골라요. 고르는 칸이 없는 곳에서도, 골라 둔 연차는 숨기지 않고 끌 수 있게 해요. */
+export function Flags({ q, patch, leave }: Pick<FormProps, 'q' | 'patch'> & { leave?: boolean }) {
   return (
     <>
       <div className="checks">
-        {([['directOnly', '직항만'], ['sureOnly', '출발 미확정 제외'], ['cheaperOnly', '일반 항공권보다 싼 표만']] as const).map(([k, label]) => (
+        {([['directOnly', '직항만'], ['bulkOnly', '땡처리만'], ['cheaperOnly', '일반 항공권보다 싼 표만'], ['sureOnly', '출발 미확정 제외']] as const).map(([k, label]) => (
           <label key={k}><input type="checkbox" name={k} checked={q[k]} onChange={(e) => patch({ [k]: e.target.checked })} />{label}</label>
         ))}
+        {!leave && q.leave !== undefined && <label><input type="checkbox" name="leave" checked onChange={() => patch({ leave: undefined })} />{q.leave ? `연차 ${q.leave}일까지` : '연차 없이'}</label>}
       </div>
-      {q.trip === 'round' && (
+      {leave && q.trip === 'round' && (
         <div className="leave" role="group" aria-labelledby="leave">
           <b id="leave">쓸 수 있는 연차</b>
           <div>{([undefined, 0, 1, 2, 3] as const).map((n) => <button key={n ?? 'any'} className="chip" aria-pressed={q.leave === n} onClick={() => patch({ leave: n })}>{n === undefined ? '상관없어요' : n ? `${n}일` : '안 써요'}</button>)}</div>
@@ -129,85 +126,57 @@ export function Flags({ q, patch }: Pick<FormProps, 'q' | 'patch'>) {
   );
 }
 
-/** 예산 안에서 갈 수 있는 도시. 누르면 예산과 인원, 기간을 그대로 두고 그 도시의 표가 열려요. */
-function Cities({ q, patch, info, cities, budget, last, today, run, kept, keep }: Props & { info: Overview }) {
-  const reach = sureFirst(inBudget(cities, budget)), fresh = last ? newOnes(info.hits, last).filter((h) => h.price <= budget * 10000).length : 0;
-  return (
-    <section className="part cities">
-      {fresh > 0 && <button className="soft" onClick={() => run({ to: '' }, 'new', { grouped: false })}>지난 방문 뒤 새로 나온 표 {fresh.toLocaleString('ko-KR')}개<Icon name="next" size={18} /></button>}
-      {reach.length > 0 && <>
-        <header><h2>예산 안의 여행지</h2><button className="link" onClick={() => run({ to: '' })}>{reach.length}곳 모두 보기</button></header>
-        <p>{info.cheaper ? '일반 항공권보다 싼 땡처리' : info.bulk ? '땡처리 표' : '일반 항공권'}{reach.some((c) => c.unsure) ? ', 출발이 정해진 표부터' : ', 1인 최저가'}</p>
-        <ul className="rows">{reach.slice(0, 5).map((c) => <li key={c.city}><CityRow c={c} from open={() => run({ to: `city:${c.city}` })} /></li>)}</ul>
-      </>}
-      {!reach.length && cities.length > 0 && (
-        <div className="empty"><Loosen q={{ ...q, to: '', bulkOnly: info.bulk }} filter={{ ...NO_FILTER, maxPrice: budget * 10000 }} today={today} fixed
-          go={(r) => (info.bulk && !r.q.bulkOnly ? run({ to: '' }) : patch({ ...r.q, bulkOnly: q.bulkOnly }))} /></div>
-      )}
-      <button className="soft" aria-pressed={kept} onClick={keep}><Icon name="save" size={18} />{kept ? '이 조건을 저장했어요' : `${budget}만원 이하 조건 저장하기`}</button>
-      <p className="hint">{kept ? '다음에 열면 새로 나온 표를 세어 드려요. 위쪽 저장에서 볼 수 있어요.' : '저장해 두면 다음에 열 때 새로 나온 표만 골라 볼 수 있어요.'}</p>
-    </section>
-  );
-}
-
 /** 바로 볼 만한 표. 목록이 여럿이면 단추로 바꿔 봐요. */
 function Shelves({ q, info, today, budget, last, show, run, shelf, setShelf }: Props & { info: Overview }) {
   const lists = shelves(info.hits, budget * 10000, today, last), now = lists.find((l) => l.sort === shelf) ?? lists[0];
   if (!now) return null;
+  const many = lists.length > 1;
   return (
-    <section className="part shelf">
-      <h2>예산 안에서 골랐어요</h2>
-      <div className="quick" role="group" aria-label="목록 고르기">{lists.map((l) => <button key={l.sort} className="chip" aria-pressed={l === now} onClick={() => setShelf(l.sort)}>{l.name}</button>)}</div>
-      <ul className="rows">{now.hits.map((h) => <li key={h.id}><DealRow h={h} from={q.from} mixed open={() => show(h, info.regular)} /></li>)}</ul>
+    <section className="part">
+      <h2 className={many ? 'hide' : ''}>{many ? '바로 볼 만한 표' : now.name}</h2>
+      {many && <div className="trip" role="group" aria-label="목록 고르기">{lists.map((l) => <button key={l.sort} aria-pressed={l === now} onClick={() => setShelf(l.sort)}>{l.name}</button>)}</div>}
+      <p>{budget}만원 안에서{now.hits.some((h) => h.usual) ? ', 같은 날짜의 일반 항공권과 견줬어요' : ' 골랐어요'}</p>
+      <ul className="rows">{now.hits.map((h) => <li key={h.id}><StickerRow h={h} today={today} from={q.from} open={() => show(h, info.regular)} /></li>)}</ul>
       <button className="more" onClick={() => run({ to: '' }, now.sort, { grouped: false })}>더 보기</button>
     </section>
   );
 }
 
 export function Home(p: Props) {
-  const { q, info, failed, retry, picks, saved, openPicks, openShare, open, bare } = p;
+  const { info, failed, retry, search, picks, conds, openPicks, openShare } = p;
   return (
     <main className="home" tabIndex={-1}>
-      <div className="col">
-        <div className="hero">
-          <div className="cond"><button onClick={() => open('edit')}>{condLine(q)}<b>변경</b></button>{bare && saved > 0 && <PicksLink picks={picks} saved={saved} open={openPicks} />}</div>
-          {info ? <Hero {...p} info={info} /> : failed ? (
-            <div role="alert"><h1>항공권을<br />불러오지 못했어요</h1><p className="lead">인터넷 연결을 확인하고 다시 시도해 주세요.</p><button className="btn light" onClick={retry}>다시 시도</button></div>
-          ) : (
-            <div role="status" aria-label="항공권을 찾고 있어요…"><div className="ghost title" /><div className="ghost line" /></div>
-          )}
-        </div>
-        <Quick {...p} />
-        <button className="seek" onClick={() => open('go')}><Icon name="find" />가고 싶은 도시 찾기</button>
+      <div className="hero">
+        {picks.length + conds > 0 && <PicksPill picks={picks} conds={conds} open={openPicks} />}
+        {info ? <Hero {...p} info={info} /> : failed ? (
+          <div role="alert"><h1>항공권을<br />불러오지 못했어요</h1><p className="lead">인터넷 연결을 확인하고 다시 시도해 주세요.</p><button className="btn light" onClick={retry}>다시 시도</button></div>
+        ) : (
+          <div role="status" aria-label="항공권을 찾고 있어요…"><div className="ghost title" /><div className="ghost line" /><div className="wall">{Array.from({ length: 6 }, (_, i) => <div className="ghost round" key={i} />)}</div></div>
+        )}
       </div>
-      <div className="col">
-        {info ? <Cities {...p} info={info} /> : !failed && <div className="part" aria-hidden="true"><div className="rows">{Array.from({ length: 5 }, (_, i) => <div className="row" key={i}><div className="ghost pic" /><div className="ghost line" /></div>)}</div></div>}
-      </div>
-      <div className="col">
-        {info && <Shelves {...p} info={info} />}
-        <section className="part share"><button className="more" onClick={openShare}>친구에게 공유하기</button></section>
-      </div>
+      <SearchForm {...p} run={search} />
+      <section className="part share"><button className="more" onClick={openShare}>친구에게 공유하기</button></section>
 
-      <div className="col notes">
-        {import.meta.env.MODE === 'web' && (
-          <section className="part note">
-            <h2>{INTRO.title}</h2>
-            {INTRO.text.map((t) => <p key={t}>{t}</p>)}
-          </section>
-        )}
-        {import.meta.env.MODE === 'web' && (
-          <section className="part note">
-            <h2>도시별 땡처리 항공권</h2>
-            <div dangerouslySetInnerHTML={{ __html: cityLinks() }} />
-          </section>
-        )}
+      {info && <Shelves {...p} info={info} />}
+
+      {import.meta.env.MODE === 'web' && (
         <section className="part note">
-          <h2>{TERMS.title}</h2>
-          {TERMS.text.map((t) => <p key={t}>{t}</p>)}
-          <ul>{TERMS.list?.map((t) => <li key={t}>{t}</li>)}</ul>
-          {info?.collectedAt && <p className="seen">가장 오래된 가격은 {seenAt(info.collectedAt)}에 확인했어요. 표마다 확인한 시각이 따로 적혀 있어요.</p>}
+          <h2>{INTRO.title}</h2>
+          {INTRO.text.map((t) => <p key={t}>{t}</p>)}
         </section>
-      </div>
+      )}
+      {import.meta.env.MODE === 'web' && (
+        <section className="part note">
+          <h2>도시별 땡처리 항공권</h2>
+          <div dangerouslySetInnerHTML={{ __html: cityLinks() }} />
+        </section>
+      )}
+      <section className="part note">
+        <h2>{TERMS.title}</h2>
+        {TERMS.text.map((t) => <p key={t}>{t}</p>)}
+        <ul>{TERMS.list?.map((t) => <li key={t}>{t}</li>)}</ul>
+        {info?.collectedAt && <p className="seen">가장 오래된 가격은 {seenAt(info.collectedAt)}에 확인했어요. 표를 누르면 그 표를 확인한 시각이 나와요.</p>}
+      </section>
     </main>
   );
 }

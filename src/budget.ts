@@ -20,3 +20,12 @@ export function firstBudget(cities: CityDeal[]) {
   const b = [20, 30, 35, 40, 50, 60, 80].find((n) => inBudget(cities, n).length >= 6) ?? max;
   return Math.max(min, Math.min(b, max));
 }
+
+/** 첫 화면에 스티커로 붙일 도시. 예산에 가까운 도시 중 표가 많은 순이라서, 예산을 조금만 옮겨도 보이는 도시가 바뀌어요. */
+export function showcase(cities: CityDeal[], budget: number, n: number) {
+  const ok = inBudget(cities, budget), near = budget * 10000 * 0.75;
+  return sureFirst([
+    ...ok.filter((c) => c.price > near).sort((a, b) => b.count - a.count),
+    ...ok.filter((c) => c.price <= near).sort((a, b) => b.price - a.price),
+  ]).slice(0, n);
+}

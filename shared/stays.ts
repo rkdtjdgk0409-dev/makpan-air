@@ -1,11 +1,38 @@
 import type { Hit, Query } from './types.ts';
 import { addDays, diffDays } from './dates.ts';
 
-/** 숙소 가격을 모으는 도시와 공항 위치. 한 줄을 더하면 그 도시도 모아요. 물어볼 수 있는 횟수가 적어서(server/stays.ts) 도시마다 하루에 40분쯤 더 걸려요. */
-export const STAY_CITIES: Record<string, { airport: [lat: number, lng: number] }> = { 다낭: { airport: [16.0439, 108.199] } };
+/** 지도 위의 한 점 */
+export type Spot = [lat: number, lng: number];
+/** 지도에 이름을 적는 곳. query는 구글 지도에서 찾을 이름이고, far는 시내에서 멀어 가장자리에 방향만 적는 곳이에요. */
+export interface Place { name: string; at: Spot; query: string; far?: true }
+/**
+ * 숙소 가격을 모으는 도시와, 숙소 지도에 함께 표시할 공항과 명소. 명소는 넣은 순서대로 자리를 잡아서 많이 가는 곳을 앞에 둬요.
+ * 도시를 더하면 지도 그림도 만들어요(scripts/map.py). 물어볼 수 있는 횟수가 적어서(server/stays.ts) 도시마다 하루에 40분쯤 더 걸려요.
+ */
+export const STAY_CITIES: Record<string, { airport: Place; sights: Place[] }> = {
+  다낭: {
+    // 활주로 한가운데가 아니라, 내려서 걸어 나오는 국제선 터미널이에요.
+    airport: { name: '다낭공항', at: [16.0562, 108.2024], query: 'Da Nang International Airport' },
+    sights: [
+      { name: '한시장', at: [16.0682, 108.2242], query: 'Han Market, Da Nang' },
+      { name: '용다리', at: [16.0611, 108.2275], query: 'Dragon Bridge, Da Nang' },
+      { name: '미케 비치', at: [16.0615, 108.2465], query: 'My Khe Beach, Da Nang' },
+      { name: '오행산', at: [16.004, 108.2628], query: 'Marble Mountains, Da Nang', far: true },
+      { name: '린응사', at: [16.1, 108.2778], query: 'Linh Ung Pagoda, Son Tra, Da Nang', far: true },
+    ],
+  },
+};
+
+/** 두 곳 사이의 직선거리(km) */
+export function distance([a, b]: Spot, [c, d]: Spot) {
+  const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(h)) * 10) / 10;
+}
 
 export interface Hotel {
   name: string; grade: string; area: string; rating: number; reviews: number;
+  /** 지도에 찍을 자리와, 구글 지도에서 찾을 주소 */
+  at?: Spot; address?: string;
   /** 공항에서 잰 직선거리 */
   km?: number;
   /** 정규 입실 시각 'HH:mm' */

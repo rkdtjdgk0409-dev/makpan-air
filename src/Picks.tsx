@@ -12,11 +12,20 @@ import { newOnes } from './shelves.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 import type { ResultsView } from './view.ts';
 
-/** 저장한 표와 조건으로 가는 단추. 그사이 가격이 내린 표가 있으면 바로 알려 줘요. */
-export function PicksLink({ picks, saved, open }: { picks: Hit[]; saved: number; open: () => void }) {
+/** 저장한 뒤로 가격이 내린 표의 수 */
+function useDown(picks: Hit[]) {
   const now = useApi('deals', picks.map((p) => p.id)).data;
-  const down = picks.filter((p) => now?.some((h) => h.id === p.id && h.price < p.price)).length;
+  return picks.filter((p) => now?.some((h) => h.id === p.id && h.price < p.price)).length;
+}
+/** 저장한 것으로 가는 단추. 그사이 가격이 내린 표가 있으면 바로 알려 줘요. */
+export function PicksLink({ picks, saved, open }: { picks: Hit[]; saved: number; open: () => void }) {
+  const down = useDown(picks);
   return <button className="saved" onClick={open}><Icon name="save" size={18} />{down ? `가격이 내린 표 ${down}` : `저장 ${saved}`}</button>;
+}
+/** 첫 화면 맨 위에 길게 놓는 단추 */
+export function PicksPill({ picks, conds, open }: { picks: Hit[]; conds: number; open: () => void }) {
+  const down = useDown(picks);
+  return <button className="pill" onClick={open}><Icon name="save" size={18} />저장한 {[picks.length && `표 ${picks.length}개`, conds && `조건 ${conds}개`].filter(Boolean).join(', ')}{down > 0 && `, ${down}개가 내렸어요`}<Icon name="next" size={16} /></button>;
 }
 
 /** 저장한 조건 한 줄. 지금 나온 표와, 지난번에 본 뒤로 새로 나온 표를 세어요. */
