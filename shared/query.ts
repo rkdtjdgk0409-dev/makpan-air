@@ -12,10 +12,10 @@ export function parseQuery(p: URLSearchParams): Query | undefined {
     trip: p.get('trip') === 'oneway' ? 'oneway' : 'round', from: p.get('from') ?? '', to: p.get('to') ?? '',
     start: p.get('start') ?? '', end: p.get('end') ?? '', dateMode: p.get('dateMode') === 'exact' ? 'exact' : 'within',
     adult: int('adult', 1, 9), child: int('child', 0, 8), infant: int('infant', 0, 9), directOnly: p.get('directOnly') === 'true', sureOnly: p.get('sureOnly') === 'true', bulkOnly: p.get('bulkOnly') === 'true', cheaperOnly: p.get('cheaperOnly') === 'true',
-    ...(p.has('leave') && { leave: int('leave', 0, 9) }),
+    ...(p.has('leave') && { leave: int('leave', 0, 9) }), ...(p.has('by') && { by: p.get('by')! }),
   } satisfies Query as Query;
   const real = (d: string) => date.test(d) && !Number.isNaN(Date.parse(d));
   const ok = real(q.start) && real(q.end) && q.start <= q.end && code.test(q.from) && (code.test(q.to) || /^(region|city):.{1,20}$/.test(q.to))
-    && ![q.adult, q.child, q.infant, q.leave ?? 0].some(Number.isNaN);
+    && ![q.adult, q.child, q.infant, q.leave ?? 0].some(Number.isNaN) && /^([01]\d|2[0-3]):[0-5]\d$/.test(q.by ?? '00:00');
   return ok ? q : undefined;
 }

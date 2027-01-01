@@ -3,14 +3,15 @@ import { addDays, short, weekday } from '../shared/dates.ts';
 import { leaveDays } from '../shared/leave.ts';
 import { byLow, bySaving } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
+import { byLabel, leaveLabel } from './format.ts';
 import type { Sort } from './view.ts';
 
 /** 여러 개를 고르는 조건. 주소에도 이 이름으로 담겨요. */
-export const LISTS = ['dow', 'stay', 'time', 'airline', 'source'] as const;
+export const LISTS = ['dow', 'stay', 'time', 'airline', 'source', 'bag'] as const;
 export type List = (typeof LISTS)[number];
 /** day는 날짜별 최저가에서 고른 가는 날이에요. */
 export type Filter = Record<List, string[]> & { day: string; maxPrice: number };
-export const NO_FILTER: Filter = { dow: [], stay: [], time: [], airline: [], source: [], day: '', maxPrice: 0 };
+export const NO_FILTER: Filter = { dow: [], stay: [], time: [], airline: [], source: [], bag: [], day: '', maxPrice: 0 };
 export const countFilter = (f: Filter) => LISTS.reduce((n, k) => n + f[k].length, 0) + (f.day ? 1 : 0) + (f.maxPrice ? 1 : 0);
 /** 떠나는 날을 1일째로 센 일정 길이 */
 export const STAYS: [string, string, number, number][] = [['3', '3일 이하', 1, 3], ['4', '4~5일', 4, 5], ['6', '6~8일', 6, 8], ['9', '9일 이상', 9, 999]];
@@ -20,6 +21,9 @@ export const TIMES: [string, string, number, number][] = [
 
 /** 가는 편과 오는 편의 항공사가 다른 표는 둘 다로 찾을 수 있어요. */
 export const airlines = (h: Hit) => h.airline.split(', ');
+
+/** 부치는 짐이 값에 들어 있는지. Kiwi.com만 알려 주고, 다른 곳의 표는 몰라요. */
+export const bagIn = (h: Hit) => (h.source === 'kiwi' ? !h.notes?.some((n) => n.startsWith('부치는 짐은')) : undefined);
 
 /** 고른 요일에 떠날 수 있는지. 날짜를 고르는 표는 파는 기간에 그 요일이 하루라도 있으면 돼요. */
 function leavesOn(h: Hit, dow: string[]) {
@@ -35,6 +39,7 @@ export function applyFilter(hits: Hit[], f: Filter): Hit[] {
     if (f.airline.length && !airlines(h).some((a) => f.airline.includes(a))) return false;
     if (f.source.length && !f.source.includes(h.source)) return false;
     if (f.maxPrice && h.price > f.maxPrice) return false;
+    if (f.bag.length && !bagIn(h)) return false;
     if (f.time.length) {
       if (!h.out?.dep) return false;
       const hr = +h.out.dep.slice(0, 2);
@@ -67,7 +72,9 @@ export function conditions(q: Query, f: Filter): Condition[] {
     ...(f.day ? [{ label: `${short(f.day)} 출발`, f: { day: '' } }] : []),
     ...names('dow', (v) => v, ' 출발'), ...names('stay', of(STAYS)), ...names('time', of(TIMES)), ...names('airline', (v) => v), ...names('source', (v) => SOURCES[v as Hit['source']]?.name ?? v),
     ...(q.directOnly ? [{ label: '직항만', q: { directOnly: false } }] : []),
-    ...(q.leave !== undefined ? [{ label: q.leave ? `연차 ${q.leave}일까지` : '연차 없이', q: { leave: undefined } }] : []),
+    ...(q.leave !== undefined ? [{ label: leaveLabel(q.leave), q: { leave: undefined } }] : []),
+    ...(q.by ? [{ label: byLabel(q.by), q: { by: undefined } }] : []),
+    ...(f.bag.length ? [{ label: '부치는 짐 포함', f: { bag: [] } }] : []),
     ...(q.sureOnly ? [{ label: '미확정 제외', q: { sureOnly: false } }] : []),
     ...(q.cheaperOnly ? [{ label: '일반보다 싼 표', q: { cheaperOnly: false } }] : []),
     ...(q.bulkOnly ? [{ label: '땡처리만', q: { bulkOnly: false } }] : []),

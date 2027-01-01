@@ -1,33 +1,18 @@
-import type { Deal, Leg } from '../../shared/types.ts';
+import type { Deal } from '../../shared/types.ts';
 import { addDays, diffDays, todayKST } from '../../shared/dates.ts';
+import { dmy, fromKiwi, KIWI, type Itinerary } from '../flights.ts';
 import { askAll, callTool } from '../mcp.ts';
-import { airlineOf } from './airline.ts';
 import { abroad, type Route } from './routes.ts';
-
-/** Kiwi.com이 프로그램이 쓰라고 공개한 검색 도구예요. 설명: https://www.kiwi.com/ag/pages/mcp/ */
-const MCP = 'https://mcp.kiwi.com/';
-
-interface Flight { from: string; to: string; departureTime: string; arrivalTime: string; stops: number; segments: { carrier: string; carrierName: string; flightNumber: string }[] }
-export interface Itinerary { price: number; bookingUrl: string; baggage: { checkedBag: number }; outbound: Flight; inbound?: Flight }
-
-const day = (time: string) => time.slice(0, 10);
-const names = (...l: Flight[]) => [...new Set(l.flatMap((f) => f.segments.map((s) => airlineOf(s.carrier, s.carrierName))))];
-const leg = (f: Flight): Leg => ({
-  dep: f.departureTime.slice(11, 16), arr: f.arrivalTime.slice(11, 16), arrDayOffset: diffDays(day(f.departureTime), day(f.arrivalTime)) || undefined,
-  flight: `${names(f).join(', ')} ${f.segments.map((s) => s.flightNumber).join('·')}`,
-});
 
 /** 싼 순서로 오니까, 가는 날과 오는 날이 같은 일정은 첫 줄만 남겨요. */
 export function parseKiwi(list: Itinerary[], collectedAt: string): Deal[] {
   const best = new Map<string, Deal>();
-  for (const { price, bookingUrl: url, baggage, outbound: go, inbound: come } of list) {
-    if (!come || !(price > 0) || come.from !== go.to || come.to !== go.from) continue;
-    const depart = day(go.departureTime), ret = day(come.departureTime), id = `kiwi-${go.from}-${go.to}-${depart}-${ret}`;
+  for (const { from, to, depart, ret, airline, out, back, direct, price, bag, url } of list.flatMap(fromKiwi)) {
+    const id = `kiwi-${from}-${to}-${depart}-${ret}`;
     if (best.has(id)) continue;
     best.set(id, {
-      id, source: 'kiwi', airline: names(go, come).join(', '), from: go.from, to: go.to, departFrom: depart, departTo: depart, trip: 'round', stayDays: diffDays(depart, ret) + 1,
-      out: leg(go), back: leg(come), direct: !go.stops && !come.stops, price: Math.round(price),
-      notes: ['해외 여행사예요. 카드에 따라 해외 결제 수수료가 나올 수 있어요', ...(baggage.checkedBag ? [] : ['부치는 짐은 값에 들어 있지 않아요'])], url, collectedAt,
+      id, source: 'kiwi', airline, from, to, departFrom: depart, departTo: depart, trip: 'round', stayDays: diffDays(depart, ret) + 1, out, back, direct, price,
+      notes: ['해외 여행사예요. 카드에 따라 해외 결제 수수료가 나올 수 있어요', ...(bag ? [] : ['부치는 짐은 값에 들어 있지 않아요'])], url, collectedAt,
     });
   }
   return [...best.values()];
@@ -41,8 +26,7 @@ const jobs = (known: Deal[]) => abroad(known).flatMap((r): Job[] => {
 });
 
 export async function collectKiwi(known: Deal[]): Promise<Deal[]> {
-  const dmy = (iso: string) => iso.split('-').reverse().join('/');
-  const { found, failed } = await askAll(jobs(known), ({ from, to, far, start, end }) => callTool<{ itineraries?: Itinerary[] }>(MCP, 'search-flight', {
+  const { found, failed } = await askAll(jobs(known), ({ from, to, far, start, end }) => callTool<{ itineraries?: Itinerary[] }>(KIWI, 'search-flight', {
     flyFrom: from, flyTo: to, departureDate: dmy(start), departureDateTo: dmy(end), nights_in_dst_from: far ? 5 : 2, nights_in_dst_to: far ? 12 : 6,
     max_sector_stopovers: far ? 1 : 0, allow_self_transfer: false, currency: 'KRW', locale: 'ko', sort: 'price',
   }));

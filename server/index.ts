@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
 import type { Overview, SearchResponse, SourceId } from '../shared/types.ts';
-import { byId, overview, search } from '../shared/search.ts';
+import { byId, overview, searchAll } from '../shared/search.ts';
 import { parseQuery } from '../shared/query.ts';
 import { observedRegular } from '../shared/observed.ts';
 import { todayKST } from '../shared/dates.ts';
@@ -73,7 +73,7 @@ createServer((req, res) => {
   const q = parseQuery(url.searchParams);
   if (!q) return send(400, { error: 'invalid query' });
   if (url.pathname === '/api/overview') return send(200, overview(fresh(snap.deals), q, today, observedRegular()) satisfies Overview);
-  send(200, { hits: search(fresh(snap.deals), q, today), regular: observedRegular(), sources: snap.sources } satisfies SearchResponse);
+  send(200, { ...searchAll(fresh(snap.deals), q, today), regular: observedRegular(), sources: snap.sources } satisfies SearchResponse);
 }).listen(PORT, process.env.HOST, () => console.log(`http://localhost:${PORT} (${ON.join(', ')})`));
 
 if (process.env.COLLECT !== '0') for (const id of ON) loop(id);

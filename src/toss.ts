@@ -4,13 +4,39 @@ import type { MouseEvent } from 'react';
 const sdk = 'ReactNativeWebView' in globalThis ? () => import('@apps-in-toss/web-framework') : undefined;
 
 type Params = Record<string, string | number | boolean | undefined>;
-/** 지금 보는 검색의 번호와 들어온 길. 뒤에 남기는 기록에 함께 담아서, 어떤 조건이 판매처까지 이어졌는지 봐요. */
+/** 이번에 어디서 들어왔는지(arrived). 그 뒤의 기록마다 함께 담아서, 들어온 길마다 표를 본 사람과 파는 곳까지 간 사람을 셀 수 있어요. */
+let came: Params = {};
+/** 지금 보는 검색의 번호와 들어온 화면. 어떤 조건이 판매처까지 이어졌는지 봐요. */
 let visit = { search_id: '', entry: '' };
 export const entering = (entry: string) => { visit = { search_id: Math.random().toString(36).slice(2, 10), entry }; };
 /** 쓰임새를 남겨요. 토스 앱 안에서만 남고 토스 콘솔에서 봐요. 누구인지 알 수 있는 것은 담지 않아요. */
 export const track = (log_name: string, params: Params = {}, how: 'click' | 'impression' = 'click') => {
-  sdk?.().then(({ Analytics }) => Analytics[how]({ log_name, ...visit, ...params })).catch(() => {});
+  sdk?.().then(({ Analytics }) => Analytics[how]({ log_name, ...came, ...visit, ...params })).catch(() => {});
 };
+const told = new Set<string>();
+/** 이번에 연 동안 같은 것(key)은 한 번만 남겨요. 같은 표를 여러 번 열어도 한 번 본 것이에요. */
+export function trackOnce(key: string, ...a: Parameters<typeof track>) {
+  if (told.has(key)) return;
+  told.add(key);
+  track(...a);
+}
+
+/** 토스가 알려 주는 들어온 길(referrer). 값의 뜻: https://developers-apps-in-toss.toss.im/documentation/common/growth/analytics/referrer */
+const ROUTES: [RegExp, string][] = [
+  [/^(search|external_search)$/, '검색'], [/_via_intelli|^home_intelligence$|ads$/, '광고'], [/airdrop|^all_tab_reco/, '추천'], [/^all_tab_recent|^shortcut$/, '다시 찾아옴'],
+  [/^(miniapphome|gamehome|store|all_tab|minihome_appsintoss)$/, '미니앱 홈'], [/^(external_share|contacts_module)$/, '공유'], [/^external_/, '외부 링크'], [/^(push|inbox)$/, '알림'],
+];
+export const routeOf = (ref = '') => (ref ? ROUTES.find(([re]) => re.test(ref))?.[1] ?? '기타' : '미확인');
+/** 지금 주소의 들어온 길. 토스가 주소에 옮겨 주지 않았으면 처음 연 링크(first)에서 찾아요. */
+export function refOf(search: string, first = '') {
+  const get = (url: string) => new URLSearchParams(url.split('?')[1]).get('referrer') ?? '';
+  return (get(search) || get(first)).replace(/[^\w-]/g, '').slice(0, 40);
+}
+/** 들어온 사람을 한 번 세요. day는 처음 온 날부터 며칠째인지, first는 처음 온 사람인지예요. */
+export function arrived(referrer: string, day: number | string, first: boolean) {
+  came = { referrer: referrer || '미확인', route: routeOf(referrer), day, first: first ? 'Y' : 'N', ver: __VER__ };
+  track('visit', {}, 'impression');
+}
 
 /** 토스 안에서는 토스가 바깥 브라우저를 열게 해요. 링크를 담은 상자에 달아도 돼요. */
 export async function openOutside(e: MouseEvent<HTMLElement>) {
@@ -38,11 +64,12 @@ export async function write(key: string, value: string) {
   } catch { /* memory에 남아 있어요 */ }
 }
 
-/** 공유받은 링크로 열었는데 토스가 조건을 주소에 옮겨 주지 않았으면, 처음 연 링크에서 가져와요. */
+const LINK = /[?&](deal|compare|start|when|open)=/;
+/** 공유받은 링크로 열었는데 토스가 조건을 주소에 옮겨 주지 않았으면, 처음 연 링크에서 가져와요. 들어온 길을 돌려줘요. */
 export async function adoptLink() {
-  if (!sdk || /[?&](deal|compare|start|when)=/.test(location.search)) return;
-  const params = (await sdk()).Environment.initialURL.split('?')[1];
-  if (params) history.replaceState(null, '', `?${params}`);
+  const first = sdk ? (await sdk()).Environment.initialURL : '', ref = refOf(location.search, first), params = `?${first.split('?')[1]}`;
+  if (!LINK.test(location.search) && LINK.test(params)) history.replaceState(null, '', params);
+  return ref;
 }
 
 /** 이 앱의 화면(params)을 여는 링크. 토스 밖에서는 url이에요. */

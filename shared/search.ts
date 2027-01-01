@@ -3,6 +3,7 @@ import { cityOf, FAR, isKorea, place } from './places.ts';
 import { SOURCES } from './sources.ts';
 import { addDays, diffDays } from './dates.ts';
 import { leaveDays } from './leave.ts';
+import { quickAsks } from './quick.ts';
 
 const max = (a: string, b: string) => (a > b ? a : b);
 const min = (a: string, b: string) => (a < b ? a : b);
@@ -35,29 +36,45 @@ const toHit = (deal: Deal, [depart, last]: [string, string]): Hit =>
   ({ ...deal, depart, last, ret: deal.stayDays ? addDays(depart, deal.stayDays - 1) : undefined });
 
 /** 가격 낮은순. 값이 같으면 출발이 정해진 표, 그다음은 빨리 떠나는 표예요. */
-export const byLow = (a: Hit, b: Hit) => a.price - b.price || +(a.confirmed === false) - +(b.confirmed === false) || a.depart.localeCompare(b.depart);
+export const byLow = (a: Hit, b: Hit) => a.price - b.price || +(a.confirmed === false) - +(b.confirmed === false) || (a.depart < b.depart ? -1 : +(a.depart > b.depart));
 
-export function search(deals: Deal[], q: Query, today: string): Hit[] {
-  const seatsNeeded = q.adult + q.child;
-  const hits: Hit[] = [];
+/** 왕복 표가 쓸 수 있는 연차와 돌아오는 시각에 맞는지. 비행 시각이나 귀국일을 몰라서 따질 수 없으면 undefined예요. */
+function fitsTime(h: Hit, { trip, leave, by }: Query): boolean | undefined {
+  if (trip === 'oneway') return true;
+  const arr = h.back?.arr, late = by !== undefined && arr && (!!h.back!.arrDayOffset || arr > by);
+  const timed = h.ret && h.out?.dep && arr, over = leave !== undefined && timed && (leaveDays(h) ?? Infinity) > leave;
+  return late || over ? false : (by !== undefined && !arr) || (leave !== undefined && !timed) ? undefined : true;
+}
+
+/** 조건에 맞는 표. untimed는 비행 시각을 몰라서 연차나 돌아오는 시각을 따지지 못하고 뺀 표예요. */
+function sift(deals: Deal[], q: Query, today: string) {
+  const seatsNeeded = q.adult + q.child, hits: Hit[] = [], untimed: Hit[] = [];
   for (const deal of deals) {
     if (q.trip !== deal.trip) continue;
     if (!matchFrom(q.from, deal.from) || !matchTo(q.to, deal.to)) continue;
     // 직항 여부를 모르는 표는 직항만 보기에서 빼요.
     if (q.directOnly && deal.direct !== true) continue;
     if (q.sureOnly && deal.confirmed === false) continue;
-    if (q.bulkOnly && !isBulk(deal)) continue;
-    if (q.cheaperOnly && !isCheaper(deal)) continue;
+    if (!kindOf(deal, q)) continue;
     if (deal.minPeople && seatsNeeded < deal.minPeople) continue;
     if (deal.seats !== undefined && deal.seats < seatsNeeded) continue;
     const days = departures(deal, q, today);
     if (!days) continue;
-    const hit = toHit(deal, days);
-    if (q.leave !== undefined && (leaveDays(hit) ?? Infinity) > q.leave) continue;
-    hits.push(hit);
+    const hit = toHit(deal, days), fits = fitsTime(hit, q);
+    if (fits) hits.push(hit);
+    else if (fits === undefined) untimed.push(hit);
   }
-  return hits.sort(byLow);
+  return { hits, untimed };
 }
+/** 땡처리만, 일반보다 싼 표만 보기로 했을 때 남는 표인지 */
+const kindOf = (d: Deal, q: Query) => (!q.bulkOnly || isBulk(d)) && (!q.cheaperOnly || isCheaper(d));
+
+/** 가격 낮은순 */
+export function searchAll(deals: Deal[], q: Query, today: string) {
+  const { hits, untimed } = sift(deals, q, today);
+  return { hits: hits.sort(byLow), untimed: untimed.sort(byLow) };
+}
+export const search = (deals: Deal[], q: Query, today: string): Hit[] => searchAll(deals, q, today).hits;
 
 /** 저장하거나 공유받은 표를 번호로 찾아요. 이제 팔지 않는 표는 빠져요. */
 export const byId = (deals: Deal[], ids: string[], today: string): Hit[] =>
@@ -81,7 +98,9 @@ export function grouped(hits: Hit[]): CityDeal[] {
   return [...m.values()];
 }
 /** 도시마다 최저가와 표 수를 세요. 가격 낮은순으로 돌려줘요. */
-export const byCity = (hits: Hit[]) => grouped([...hits].sort(byLow)).sort((a, b) => a.price - b.price || b.count - a.count);
+export const byCity = (hits: Hit[]) => cheapFirst([...hits].sort(byLow));
+/** 이미 가격 낮은순으로 늘어놓은 표를 도시로 묶어요. */
+const cheapFirst = (sorted: Hit[]) => grouped(sorted).sort((a, b) => a.price - b.price || b.count - a.count);
 
 /** 앞세울 표. 일반 항공권보다 싼 땡처리 표, 그런 표가 없으면 땡처리 표, 그것도 없으면 모두예요. */
 export function leading(all: Hit[]) {
@@ -89,10 +108,15 @@ export function leading(all: Hit[]) {
   return { bulk: hits !== all, cheaper: hits === cheaper, hits };
 }
 
-/** 첫 화면에 쓰는 표. 도착지 조건은 쓰지 않아요. */
+/** 첫 화면에 쓰는 요약. 도착지 조건은 쓰지 않아요. 땡처리만 보고 있을 때도 일반 항공권으로 갈 수 있는 곳을 세어 둬요. */
 export function overview(deals: Deal[], q: Query, today: string, regular: RegularFare[]): Overview {
-  const all = search(deals, { ...q, to: '' }, today), first = leading(all);
-  return { ...first, cities: byCity(all), regular, collectedAt: first.hits.map((h) => h.collectedAt).sort()[0] };
+  const every = searchAll(deals, { ...q, to: '', bulkOnly: false, cheaperOnly: false }, today), all = every.hits.filter((h) => kindOf(h, q)), { hits } = leading(all);
+  return {
+    cities: cheapFirst(all), bulk: cheapFirst(every.hits.filter((h) => isBulk(h) && kindOf(h, q))), normal: cheapFirst(every.hits.filter((h) => !isBulk(h))),
+    hits, untimed: every.untimed.filter((h) => kindOf(h, q)).map((h) => h.price),
+    quick: quickAsks(q, today).map((a) => new Set(sift(deals, a.q, today).hits.flatMap((h) => (a.max && h.price > a.max ? [] : cityOf(h.to)))).size),
+    regular, collectedAt: hits.map((h) => h.collectedAt).sort()[0],
+  };
 }
 
 const hour = (l?: Leg) => (l?.dep ? +l.dep.slice(0, 2) : undefined);
@@ -162,7 +186,7 @@ export function compareLinks(h: Pick<Hit, 'from' | 'to' | 'depart'> & { ret?: st
     { name: '카약', url: `https://www.kayak.co.kr/flights/${kayak}`, sameTrip: true },
     { name: '트립닷컴', url: `https://kr.trip.com/flights/showfarefirst?${trip}`, sameTrip: true },
     // 마이리얼트립 검색 도구가 돌려주는 주소와 같은 형식이에요. 국제선 왕복 형식만 확인했어요.
-    ...(h.ret && !isKorea(h.to) ? [{ name: '마이리얼트립', url: `https://air-web.myrealtrip.com/results?trip=A.${h.from}.A.${h.to}.${h.depart}%2FA.${h.to}.A.${h.from}.${h.ret}&adult=${q.adult}&cabins=ECONOMY&tripType=ROUND_TRIP`, sameTrip: true }] : []),
+    ...(h.ret && !isKorea(h.to) ? [{ name: '마이리얼트립', url: `https://air-web.myrealtrip.com/results?trip=A.${h.from}.A.${h.to}.${h.depart}%2FA.${h.to}.A.${h.from}.${h.ret}&adult=${q.adult}${q.child ? `&child=${q.child}` : ''}${q.infant ? `&infant=${q.infant}` : ''}&cabins=ECONOMY&tripType=ROUND_TRIP`, sameTrip: true }] : []),
     { name: '대한항공', url: 'https://www.koreanair.com/', sameTrip: false },
     { name: '제주항공', url: 'https://www.jejuair.net/', sameTrip: false },
   ];

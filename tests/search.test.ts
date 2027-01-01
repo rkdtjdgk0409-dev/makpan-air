@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareLinks, compareReturn, regularTrip, search, tradeoffs } from '../shared/search.ts';
+import { compareLinks, compareReturn, overview, regularTrip, search, searchAll, tradeoffs } from '../shared/search.ts';
+import { parseQuery, toParams } from '../shared/query.ts';
+import { quickAsks } from '../shared/quick.ts';
 import type { Deal, Query } from '../shared/types.ts';
 
 const today = '2026-12-23';
@@ -101,4 +103,46 @@ test('일수를 모르는 왕복은 가는 날로 찾고 귀국일은 비워 둔
 test('최소 예약 인원보다 적으면 나오지 않는다', () => {
   assert.equal(n(deal({ minPeople: 2 }), q()), 0);
   assert.equal(n(deal({ minPeople: 2 }), q({ adult: 1, child: 1 })), 1);
+});
+
+/** 한 달 안에서 찾는 조건 */
+const month = (o: Partial<Query> = {}) => q({ to: '', dateMode: 'within', start: today, end: '2027-01-22', ...o });
+const fly = (arr: string, arrDayOffset?: number): Partial<Deal> => ({ out: { dep: '21:30', arr: '23:50' }, back: { dep: '18:00', arr, arrDayOffset } });
+test('돌아오는 날 몇 시까지 도착하는지 정하면 더 늦게 내리거나 자정을 넘기는 표가 빠지고, 조건은 주소에 남는다', () => {
+  const l = [deal({ id: '낮', ...fly('17:40') }), deal({ id: '저녁', ...fly('20:30') }), deal({ id: '밤', ...fly('23:00') }), deal({ id: '자정 넘어', ...fly('00:30', 1) }), deal({ id: '새벽', ...fly('05:50') }), deal({ id: '모름' })];
+  const ids = (by?: string) => search(l, month({ by }), today).map((h) => h.id);
+  assert.deepEqual([ids('18:00'), ids('21:00'), ids('23:00'), ids().length], [['낮', '새벽'], ['낮', '저녁', '새벽'], ['낮', '저녁', '밤', '새벽'], 6]);
+  assert.deepEqual([parseQuery(toParams(month({ by: '21:00' })))?.by, parseQuery(new URLSearchParams(`${toParams(month())}&by=25:00`)), toParams(month({ by: undefined })).has('by')], ['21:00', undefined, false]);
+});
+test('연차나 귀국 시각 조건에서 비행 시각을 몰라 뺀 표는 따로 돌려준다', () => {
+  const l = [deal({ id: '맞음', ...fly('05:50') }), deal({ id: '연차 많음', stayDays: 9, ...fly('05:50') }), deal({ id: '시각 모름' }), deal({ id: '시각 모르고 자리 없음', seats: 1 }), deal({ id: '가는 시각만 앎', out: { dep: '21:30' } })];
+  const at = (o: Partial<Query>) => { const { hits, untimed } = searchAll(l, month({ adult: 2, ...o }), today); return [hits.map((h) => h.id), untimed.map((h) => h.id)]; };
+  assert.deepEqual(at({ leave: 2 }), [['맞음'], ['시각 모름', '가는 시각만 앎']]);
+  assert.deepEqual(at({ by: '18:00' }), [['맞음', '연차 많음'], ['시각 모름', '가는 시각만 앎']]);
+  assert.deepEqual(at({}), [['맞음', '연차 많음', '시각 모름', '가는 시각만 앎'], []]);
+});
+test('편도를 찾을 때는 골라 뒀던 연차와 귀국 시각을 따지지 않는다', () => {
+  assert.equal(n(deal({ trip: 'oneway', stayDays: undefined }), month({ trip: 'oneway', leave: 0, by: '18:00' })), 1);
+});
+test('첫 화면 요약은 땡처리와 일반 항공권으로 갈 수 있는 도시를 따로 세고, 땡처리만 골라도 일반 항공권이 몇 곳인지 안다', () => {
+  const normal = (o: Partial<Deal>) => deal({ source: 'kiwi', ...o });
+  const l = [deal({ to: 'HAN', price: 300000 }), normal({ to: 'HAN', price: 250000 }), normal({ to: 'KIX', price: 200000 }), deal({ to: 'GUM', price: 500000, usual: { price: 9e5, airline: '진에어', depart: '2027-01-02', ret: '2027-01-05' } }), deal({ to: 'GUM', price: 450000, ...fly('05:50') })];
+  const at = (o: Partial<Query> = {}) => { const v = overview(l, month({ to: 'city:다낭', ...o }), today, []); return [v.cities, v.bulk, v.normal].map((c) => c.map((x) => [x.city, x.price, x.bulk])); };
+  // 도시마다 가장 싼 표가 대표예요. 하노이는 일반 항공권이 더 싸요.
+  assert.deepEqual(at(), [[['오사카', 200000, false], ['하노이', 250000, true], ['괌', 450000, true]], [['하노이', 300000, true], ['괌', 450000, true]], [['오사카', 200000, false], ['하노이', 250000, false]]]);
+  assert.deepEqual(at({ bulkOnly: true }), [[['하노이', 300000, true], ['괌', 450000, true]], [['하노이', 300000, true], ['괌', 450000, true]], [['오사카', 200000, false], ['하노이', 250000, false]]]);
+  assert.deepEqual(at({ cheaperOnly: true })[0], [['괌', 500000, true]]);
+  const rest = overview(l, month({ leave: 2 }), today, []);
+  assert.deepEqual([rest.cities.map((c) => c.city), rest.untimed], [['괌'], [200000, 250000, 300000, 500000]]);
+});
+test('첫 화면의 바로 가기는 고른 출발지와 인원을 그대로 두고, 눌렀을 때 나올 도시 수를 미리 센다', () => {
+  const asks = quickAsks(month({ adult: 2, to: 'city:다낭' }), today);
+  assert.deepEqual(asks.map((a) => [a.name, a.q.from, a.q.to, a.q.adult, a.q.start, a.q.end, a.q.leave, a.max]), [
+    ['다음 주말', 'SEL', '', 2, '2027-01-01', '2027-01-04', undefined, 0], ['연차 0일', 'SEL', '', 2, today, '2027-01-22', 0, 0], ['20만원 이하', 'SEL', '', 2, today, '2027-01-22', undefined, 200000],
+  ]);
+  const weekend = { departFrom: '2027-01-01', departTo: '2027-01-01', stayDays: 3, out: { dep: '21:30' }, back: { dep: '18:00', arr: '22:00' } };
+  const l = [deal({ to: 'KIX', price: 300000, ...weekend }), deal({ to: 'GUM', price: 200000 }), deal({ to: 'HAN', price: 190000, seats: 1 })];
+  assert.deepEqual(overview(l, month({ adult: 2 }), today, []).quick, [1, 1, 1]);
+  // 편도에는 연차가 없어요.
+  assert.deepEqual(quickAsks(month({ trip: 'oneway' }), today).map((a) => a.name), ['다음 주말', '20만원 이하']);
 });

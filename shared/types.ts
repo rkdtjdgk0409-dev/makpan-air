@@ -76,8 +76,10 @@ export interface Query {
   bulkOnly: boolean;
   /** 같은 날짜의 일반 항공권 최저가보다 싼 땡처리 표만 봐요. 견줄 값이 없는 표는 빠져요. */
   cheaperOnly: boolean;
-  /** 쓸 수 있는 연차 일수. 비우면 따지지 않고, 정하면 연차를 셀 수 없는 표(비행 시각을 모르는 표)는 빠져요. */
+  /** 쓸 수 있는 연차 일수. 비우면 따지지 않고, 정하면 연차를 셀 수 없는 표(비행 시각을 모르는 표)는 빠져요. 왕복에서만 써요. */
   leave?: number;
+  /** 돌아오는 날 이 시각(HH:mm)까지 도착하는 표만 봐요. 자정을 넘겨 도착하거나 시각을 모르는 표는 빠져요. 왕복에서만 써요. */
+  by?: string;
 }
 
 export interface Hit extends Deal {
@@ -100,6 +102,8 @@ export interface RegularFare {
 
 export interface SearchResponse {
   hits: Hit[];
+  /** 비행 시각을 몰라서 연차나 돌아오는 시각을 따지지 못하고 뺀 표 */
+  untimed: Hit[];
   regular: RegularFare[];
   sources: SourceStatus[];
 }
@@ -117,16 +121,20 @@ export interface CityDeal {
   bulk: boolean;
 }
 
-/** 첫 화면에 쓰는 요약. 도착지를 뺀 나머지 조건으로 계산해요. */
+/** 첫 화면에 쓰는 요약. 도착지를 뺀 나머지 조건으로 계산해요. 예산에 맞춰 고르는 것은 화면에서 해요. */
 export interface Overview {
-  /** hits에 땡처리 표만 담았으면 true. 땡처리 표가 없는 조건에서는 일반 항공권을 담아요. */
-  bulk: boolean;
-  /** 같은 날짜의 일반 항공권 최저가보다 싼 땡처리 표만 담았으면 true. 그런 표가 하나도 없으면 땡처리 표를 모두 담아요. */
-  cheaper: boolean;
-  /** 첫 화면에 쓰는 표, 가격 낮은순. 예산에 맞춰 고르는 것은 화면에서 해요. */
-  hits: Hit[];
-  /** 일반 항공권까지 모두 센 도시. 도착지를 고를 때 가격을 보여 줘요. */
+  /** 조건에 맞는 표로 갈 수 있는 도시와 가장 싼 표 */
   cities: CityDeal[];
+  /** 그 가운데 땡처리 표로 갈 수 있는 도시 */
+  bulk: CityDeal[];
+  /** 일반 항공권으로 갈 수 있는 도시. 땡처리만 보고 있을 때도 세어요. */
+  normal: CityDeal[];
+  /** 첫 화면 목록에 쓰는 표. 일반 항공권보다 싼 땡처리, 없으면 땡처리, 그것도 없으면 모두예요. 가격 낮은순 */
+  hits: Hit[];
+  /** 비행 시각을 몰라서 연차나 돌아오는 시각을 따지지 못하고 뺀 표의 가격, 낮은순 */
+  untimed: number[];
+  /** 바로 가기(shared/quick.ts)마다 갈 수 있는 도시 수 */
+  quick: number[];
   regular: RegularFare[];
   collectedAt?: string;
 }

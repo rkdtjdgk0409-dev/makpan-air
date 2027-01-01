@@ -85,22 +85,28 @@ export function useCheck(id: string, on?: boolean) {
   return !live ? undefined : got?.id === id ? got.check : 'asking';
 }
 
-async function load<K extends keyof Api>(path: K, ask: Ask<K>, signal: AbortSignal): Promise<Api[K]> {
+async function load<K extends keyof Api>(path: K, ask: Ask<K>): Promise<Api[K]> {
   if (import.meta.env.PROD && !import.meta.env.VITE_API_BASE) {
-    const [{ byId, search, overview }, { observedRegular }, { todayKST }, deals] = await Promise.all([
+    const [{ byId, searchAll, overview }, { observedRegular }, { todayKST }, deals] = await Promise.all([
       import('../shared/search.ts'), import('../shared/observed.ts'), import('../shared/dates.ts'), snapshot ??= unpack().catch((e) => { snapshot = undefined; throw e; }),
     ]);
     const today = todayKST(), regular = observedRegular(), q = ask as Query;
     const all: Api = {
-      get search() { return { hits: search(deals, q, today), regular, sources: [] }; },
+      get search() { return { ...searchAll(deals, q, today), regular, sources: [] }; },
       get overview() { return overview(deals, q, today, regular); },
       get deals() { return byId(deals, ask as string[], today); },
     };
     return all[path];
   }
-  const res = await fetch(`${BASE}/api/${path}?${params(ask)}`, { signal });
+  const res = await fetch(`${BASE}/api/${path}?${params(ask)}`);
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
   return res.json();
+}
+/** 목록과 필터, 옆에 펼친 표가 같은 조건을 함께 물어도 한 번만 셈해요. */
+const asking = new Map<string, Promise<void>>();
+function askOnce<K extends keyof Api>(key: string, path: K, ask: Ask<K>) {
+  if (!asking.has(key)) asking.set(key, load(path, ask).then((data) => { cache.set(key, { at: Date.now(), data }); }).finally(() => asking.delete(key)));
+  return asking.get(key)!;
 }
 
 /** 한 번 받은 조건은 바로 보여 주고, 5분이 지났으면 뒤에서 새로 받아요. 그래서 뒤로 가면 보던 목록이 바로 떠요. */
@@ -112,12 +118,9 @@ export function useApi<K extends keyof Api>(path: K, ask: Ask<K>) {
   const old = !kept || Date.now() - kept.at > KEEP;
   useEffect(() => {
     if (!old || failed === key) return;
-    const c = new AbortController();
-    load(path, ask, c.signal).then(
-      (d) => { cache.set(key, { at: Date.now(), data: d }); redraw((n) => n + 1); },
-      () => { if (!c.signal.aborted) setFailed(key); },
-    );
-    return () => c.abort();
+    let on = true;
+    askOnce(key, path, ask).then(() => { if (on) redraw((n) => n + 1); }, () => { if (on) setFailed(key); });
+    return () => { on = false; };
   }, [key, failed, old]);
   return { data: kept?.data as Api[K] | undefined, failed: !kept && failed === key, retry: () => setFailed('') };
 }

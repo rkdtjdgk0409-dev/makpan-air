@@ -1,5 +1,6 @@
-import type { Hit } from '../shared/types.ts';
-import { addDays } from '../shared/dates.ts';
+import type { Hit, Query } from '../shared/types.ts';
+import { addDays, diffDays } from '../shared/dates.ts';
+import { cityIn } from '../shared/places.ts';
 
 /** 날짜가 정해진 표에서 가는 날마다 가장 싼 값. 날짜를 고르는 표는 어느 날의 가격인지 몰라서 빼요. */
 export function dayPrices(hits: Hit[]) {
@@ -19,4 +20,10 @@ export function shiftDay(hits: Hit[], day = ''): Shift | undefined {
     return near && near.price - base.price;
   });
   return before === undefined && after === undefined ? undefined : { day: base.depart, stay: base.stayDays!, price: base.price, before, after };
+}
+
+/** 도시를 정하지 않고 며칠 안을 찾을 때, 날짜를 하루 앞뒤로 옮긴 조건. 지난 날로는 옮기지 않아요. */
+export function shifts(q: Query, today: string): { by: 1 | -1; q: Query }[] {
+  if (cityIn(q.to) || (q.dateMode === 'within' && diffDays(q.start, q.end) > 7)) return [];
+  return ([-1, 1] as const).map((by) => ({ by, q: { ...q, start: addDays(q.start, by), end: addDays(q.end, by) } })).filter((s) => s.q.start >= today);
 }

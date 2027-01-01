@@ -1,7 +1,9 @@
 import type { Hit, Query } from '../shared/types.ts';
-import { diffDays } from '../shared/dates.ts';
+import { addDays, diffDays } from '../shared/dates.ts';
+import { weekendOf } from '../shared/leave.ts';
 import { parseQuery, toParams } from '../shared/query.ts';
 import { won } from './format.ts';
+import { newOnes } from './shelves.ts';
 import { read, write } from './toss.ts';
 import { fromUrl, newResults, toUrl, type ResultsView } from './view.ts';
 
@@ -10,15 +12,23 @@ const PICKS = 'picks', ME = 'me';
 // shortcut: 표는 30개까지 저장돼요. 한 번에 물어보는 표가 50개를 넘게 되면 서버의 한도도 함께 늘려요.
 const MAX = 30;
 
-/** 저장할 때의 표를 그대로 두어서 나중에 가격을 견줘요. 날짜가 지난 표는 버려요. */
-export async function loadPicks(today: string): Promise<Hit[]> {
-  try { return (JSON.parse((await read(PICKS)) ?? '[]') as Hit[]).filter((h) => h.departTo >= today); } catch { return []; }
+/** 저장한 표. price는 저장할 때의 값이고, lastPrice는 저장 화면에서 마지막으로 본 값이에요. */
+export type Kept = Hit & { lastPrice?: number };
+/** 떠나는 날이 지난 표도 두 주 동안은 남겨서, 같은 곳의 다음 주말 표로 이어 줘요. */
+const LINGER = 14;
+export async function loadPicks(today: string): Promise<Kept[]> {
+  try { return (JSON.parse((await read(PICKS)) ?? '[]') as Kept[]).filter((h) => h.departTo >= addDays(today, -LINGER)); } catch { return []; }
 }
 export async function togglePick(hit: Hit, today: string) {
   const old = await loadPicks(today), rest = old.filter((h) => h.id !== hit.id);
   const next = rest.length < old.length ? rest : [hit, ...rest].slice(0, MAX);
   await write(PICKS, JSON.stringify(next));
   return next;
+}
+/** 저장 화면에서 지금 값을 봤으니, 다음에는 이 값과 견줘요. */
+export async function seePicks(now: Hit[], today: string) {
+  const price = new Map(now.map((h) => [h.id, h.price]));
+  await write(PICKS, JSON.stringify((await loadPicks(today)).map((h) => (price.has(h.id) ? { ...h, lastPrice: price.get(h.id) } : h))));
 }
 /** 저장한 뒤로 가격이 어떻게 됐는지 */
 export function change(was: number, now: number) {
@@ -33,8 +43,26 @@ export async function loadMe(): Promise<Me | undefined> {
 }
 export const saveMe = (q: Query, budget?: number) => write(ME, `${toParams(q)}${budget ? `&budget=${budget}` : ''}`);
 
-/** 저장한 조건 하나. 주소로 남겨 두고, seen 뒤에 나온 표를 새 표로 세요. */
-export interface Cond { url: string; seen: string; view: ResultsView }
+/** 마지막으로 본 표의 번호와 값, 떠날 수 있는 마지막 날. 값이 바뀌거나 사라진 표를 다음에 알려 줄 때 써요. */
+export type Glance = [id: string, price: number, until: string][];
+/** hits는 가격 낮은순이에요. */
+export const glance = (hits: Hit[]): Glance => hits.slice(0, 40).map((h) => [h.id, h.price, h.departTo]);
+/** 저장한 조건 하나. 주소로 남겨 두고, seen 뒤에 나온 표를 새 표로 세요. was는 그때 본 표예요. 정해 둔 날짜가 지났으면(past) view는 다음 주말이에요. */
+export interface Cond { url: string; seen: string; was?: Glance; view: ResultsView; past?: true }
+type Stored = Pick<Cond, 'url' | 'seen' | 'was'>;
+
+/** 지난번에 본 뒤로 달라진 것. was는 지난번 값이에요. */
+export interface News { fresh: Hit[]; down: { h: Hit; was: number }[]; up: { h: Hit; was: number }[]; gone: number }
+/** hits는 예산만 빼고 조건에 맞는 지금 표예요. 예산(원)을 넘는 표는 새로 나왔거나 내렸다고 하지 않아요. gone은 마감됐거나 목록에서 내려간 표의 수예요. */
+export function newsOf(hits: Hit[], { seen, was = [] }: Pick<Cond, 'seen' | 'was'>, cap: number, today: string): News {
+  const now = new Map(hits.map((h) => [h.id, h])), ok = (h: Hit) => !cap || h.price <= cap, old = was.filter(([, , until]) => until >= today);
+  const moved = old.flatMap(([id, price]) => { const h = now.get(id); return h && h.price !== price ? [{ h, was: price }] : []; });
+  return {
+    fresh: newOnes(hits.filter(ok), seen), down: moved.filter((m) => m.h.price < m.was && ok(m.h)), up: moved.filter((m) => m.h.price > m.was),
+    gone: old.filter(([id]) => !now.has(id)).length,
+  };
+}
+
 const CONDS = 'conds', MAX_CONDS = 5;
 /** 정렬이나 펼친 상태는 빼고 조건만 담은 주소. 오늘부터 찾은 기간은 날수로 적어서 날마다 함께 밀려요. */
 function condUrl({ q, filter }: ResultsView, today: string) {
@@ -46,26 +74,30 @@ function condUrl({ q, filter }: ResultsView, today: string) {
   }
   return String(p);
 }
-async function readConds(): Promise<Omit<Cond, 'view'>[]> {
+async function readConds(): Promise<Stored[]> {
   try { return JSON.parse((await read(CONDS)) ?? '[]'); } catch { return []; }
 }
-const opened = (l: Omit<Cond, 'view'>[], today: string): Cond[] => l.flatMap((c) => {
+const opened = (l: Stored[], today: string): Cond[] => l.flatMap((c) => {
   const view = fromUrl(new URLSearchParams(c.url), today);
-  // 정해 둔 날짜가 지난 조건은 버려요.
-  return view && !view.moved ? [{ ...c, view }] : [];
+  if (!view?.moved) return view ? [{ ...c, view }] : [];
+  const { start, end } = weekendOf(today);
+  return [{ ...c, view: { ...view, q: { ...view.q, dateMode: 'within', start, end }, moved: undefined }, past: true }];
 });
 export const loadConds = async (today: string) => opened(await readConds(), today);
-export const condOf = (l: Cond[], v: ResultsView, today: string) => l.find((c) => c.url === condUrl(v, today));
-/** 이미 저장한 조건이면 지우고, 아니면 맨 앞에 더해요. */
-export async function toggleCond(v: ResultsView, today: string, now = new Date().toISOString()) {
-  const url = condUrl(v, today), old = await loadConds(today), rest = old.filter((c) => c.url !== url);
-  const next = (rest.length < old.length ? rest : [{ url, seen: now }, ...rest].slice(0, MAX_CONDS)).map(({ url, seen }) => ({ url, seen }));
-  await write(CONDS, JSON.stringify(next));
-  return opened(next, today);
+/** 저장한 조건 가운데 이 화면과 같은 것. 정한 기간의 앞부분이 지나 오늘부터로 줄었어도 같은 조건이에요. */
+const same = (url: string, today: string) => (c: Cond) => c.url === url || (!c.past && condUrl(c.view, today) === url);
+export const condOf = (l: Cond[], v: ResultsView, today: string) => l.find((c) => !c.past && same(condUrl(v, today), today)(c));
+const store = (l: Cond[]) => write(CONDS, JSON.stringify(l.map(({ url, seen, was }) => ({ url, seen, was }))));
+/** 이미 저장한 조건이면 지우고, 아니면 지금 표(was)와 함께 맨 앞에 더해요. 저장한 조건의 주소를 줘도 돼요. */
+export async function toggleCond(v: ResultsView | string, today: string, was: Glance = [], now = new Date().toISOString()) {
+  const url = typeof v === 'string' ? v : condUrl(v, today), old = await loadConds(today), rest = old.filter((c) => !same(url, today)(c));
+  const next = rest.length < old.length ? rest : [...opened([{ url, seen: now, was }], today), ...rest].slice(0, MAX_CONDS);
+  await store(next);
+  return next;
 }
-/** 저장한 조건의 목록을 봤으니, 다음부터는 지금 뒤에 나온 표만 새 표로 세요. */
-export async function seeCond({ url }: Cond, now = new Date().toISOString()) {
-  await write(CONDS, JSON.stringify((await readConds()).map((c) => (c.url === url ? { ...c, seen: now } : c))));
+/** 저장한 조건의 목록을 봤으니, 다음부터는 지금 표와 견줘요. */
+export async function seeCond(url: string, was: Glance, now = new Date().toISOString()) {
+  await write(CONDS, JSON.stringify((await readConds()).map((c) => (c.url === url ? { url, seen: now, was } : c))));
 }
 
 /** 지난번에 다녀간 시각. 30분 안에 다시 열면 같은 방문으로 보고, 처음 온 사람은 없어요. */
@@ -74,4 +106,10 @@ export async function lastVisit(now = new Date().toISOString()): Promise<string 
   const before = at && Date.parse(now) - Date.parse(at) > 30 * 60_000 ? at : last;
   await write('visit', `${before ?? ''},${now}`);
   return before || undefined;
+}
+/** 처음 온 날부터 며칠째인지. 날을 세기 전부터 온 사람은 처음 온 날을 몰라서 '이전'이에요. lastVisit보다 먼저 불러야 해요. */
+export async function visitDay(today: string): Promise<number | string> {
+  const first = (await read('first')) || ((await read('visit')) ? 'old' : today);
+  await write('first', first);
+  return first === 'old' ? '이전' : diffDays(first, today);
 }

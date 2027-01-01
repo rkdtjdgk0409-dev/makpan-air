@@ -1,4 +1,5 @@
 import type { CityDeal } from '../shared/types.ts';
+import { isBulk } from '../shared/search.ts';
 
 /** 가격 막대의 눈금은 만원이고, 100만원보다 비싼 곳은 막대 끝에 모아요. */
 const TOP = 100;
@@ -21,11 +22,12 @@ export function firstBudget(cities: CityDeal[]) {
   return Math.max(min, Math.min(b, max));
 }
 
-/** 첫 화면에 스티커로 붙일 도시. 예산에 가까운 도시 중 표가 많은 순이라서, 예산을 조금만 옮겨도 보이는 도시가 바뀌어요. */
+/** 첫 화면에 스티커로 붙일 도시. 출발이 정해진 땡처리, 일반 항공권 순서예요. 그 안에서는 예산에 가까운 도시 중 표가 많은 순이라서, 예산을 조금만 옮겨도 보이는 도시가 바뀌어요. */
 export function showcase(cities: CityDeal[], budget: number, n: number) {
   const ok = inBudget(cities, budget), near = budget * 10000 * 0.75;
-  return sureFirst([
+  const list = [
     ...ok.filter((c) => c.price > near).sort((a, b) => b.count - a.count),
     ...ok.filter((c) => c.price <= near).sort((a, b) => b.price - a.price),
-  ]).slice(0, n);
+  ];
+  return sureFirst([...list.filter((c) => isBulk(c.low)), ...list.filter((c) => !isBulk(c.low))]).slice(0, n);
 }
