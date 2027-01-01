@@ -42,6 +42,13 @@ export function pixel({ center, zoom }: ReturnType<typeof frame>, w: number, h: 
   return (at: Spot): XY => { const p = flat(at); return [(p[0] - x) * k + w / 2, (p[1] - y) * k + h / 2]; };
 }
 
+/** frame에 맞춘 w×h 화면을 덮는 공개 지도(OpenStreetMap)의 조각들. 평면과 확대 단계가 구글 지도와 같아서 핀은 pixel로 놓아요. 주소는 이용 규칙(operations.osmfoundation.org/policies/tiles)이 정한 그대로 써야 해요. */
+export function cover({ center, zoom }: ReturnType<typeof frame>, w: number, h: number) {
+  const [x, y] = flat([center.lat, center.lng]), k = 2 ** zoom, left = Math.round(x * k - w / 2), top = Math.round(y * k - h / 2), all: { src: string; x: number; y: number }[] = [];
+  for (let n = Math.floor(top / 256); n * 256 < top + h; n++) for (let m = Math.floor(left / 256); m * 256 < left + w; m++) all.push({ src: `https://tile.openstreetmap.org/${zoom}/${m}/${n}.png`, x: m * 256 - left, y: n * 256 - top });
+  return all;
+}
+
 /** 점에서 이름을 놓아 볼 방향. 오른쪽이 가장 읽기 쉬워요. */
 const WAYS: XY[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /** 점에서 그 방향으로 gap만큼 떨어진 이름 자리. 12px 글자를 넉넉하게 세요. */

@@ -4,7 +4,7 @@ import { CITIES, cityOf } from '../shared/places.ts';
 import { airportOf, distance, SIGHTS, type Choice, type Place, type Spot, type Where } from '../shared/stays.ts';
 import { useRelay } from './api.ts';
 import { closeGoogle, findKey, openGoogle, shown, watch } from './google.ts';
-import { arrange, inTown, layout, placeUrl, routeUrl, type Chart } from './map.ts';
+import { arrange, cover, frame, inTown, layout, pixel, placeUrl, routeUrl, type Chart } from './map.ts';
 import { Icon } from './Sticker.tsx';
 import { openOutside, track } from './toss.ts';
 
@@ -12,21 +12,19 @@ import { openOutside, track } from './toss.ts';
 const KEY = import.meta.env.MODE === 'preview' ? '' : `${import.meta.env.MODE === 'web' ? '/' : __SITE__}map-key.json`;
 /** 숙소를 기다리는 동안 미리 물어 둬서, 키가 없을 때 빈 지도가 나왔다 사라지지 않게 해요. */
 export const askKey = () => { if (KEY) findKey(KEY); };
-/** 그려 둔 지도(scripts/map.py). 구글 지도를 못 쓸 때만 받아요. 그려 두지 않은 도시에서는 번호만 늘어놓아요. */
+/** 그려 둔 지도(scripts/map.py). 인터넷을 쓰지 않는 미리보기에서만 써요. 그려 두지 않은 도시에서는 번호만 늘어놓아요. */
 const CHARTS = import.meta.glob<Chart>('./maps/*.json', { import: 'default' });
-/** 구글 지도가 막혔을 때 덧붙이는 말. 막는 것은 대개 브라우저에 깔린 광고 차단이에요. */
-const BLOCK = ' 광고 차단을 쓰고 있다면 이 사이트에서는 꺼 보세요.';
 /** 직선거리. 길찾기는 구글 지도가 해요. */
 const away = (a: Spot, b: Spot) => { const km = distance(a, b); return km < .1 ? '100m 안' : km < 1 ? `${Math.round(km * 1000)}m` : `${km}km`; };
 
-/** 추천한 숙소와 공항, 명소를 표시한 구글 지도. 누른 곳을 구글 지도 앱으로 바로 열어요. 구글 지도를 못 쓰면 그려 둔 지도를 대신 보여 줘요. */
+/** 추천한 숙소와 공항, 명소를 표시한 구글 지도. 누른 곳을 구글 지도 앱으로 바로 열어요. 구글 지도를 못 쓰면 공개 지도를 대신 보여 줘요. */
 export function StayMap({ to, picks, seen }: { to: string; picks: Choice[]; seen: boolean }) {
   const city = cityOf(to), file = CHARTS[`./maps/${CITIES.find((c) => c.city === city)!.codes[0]}.json`], [chart, setChart] = useState<Chart | null>();
-  const google = useSyncExternalStore(watch, shown), state = KEY ? google : 'off', live = typeof state === 'object' ? state : undefined, late = state === 'late';
-  /** 구글 지도를 못 쓰거나, 늦어지고 있어요. 그려 둔 지도가 있으면 그동안 대신 보여 줘요. */
-  const missed = typeof state === 'string';
-  /** 지도를 보여 줄 수 없는 도시 */
-  const flat = missed && !late && (!file || chart === null);
+  const google = useSyncExternalStore(watch, shown), state = KEY ? google : 'off', live = typeof state === 'object' ? state : undefined;
+  /** 구글 지도를 못 쓰거나 늦어지고 있어요. 구글 지도 서버에만 닿지 않는 인터넷도 있어서, 공개 지도를 대신 보여 줘요. */
+  const missed = typeof state === 'string', [dead, setDead] = useState(false);
+  /** 보여 줄 지도가 하나도 없어요. 번호만 늘어놓아요. */
+  const flat = missed && (KEY ? dead : !file || chart === null);
   // 물을 수 있는 횟수가 적어서, 자리는 지도를 그릴 때만, 미리 알아 둔 숙소 말고만 물어요.
   const { got } = useRelay<Where>(seen && !flat ? picks.filter((p) => !p.where).map((p) => `/${p.gid}`) : []), all = picks.map((p, i) => ({ ...p, no: i + 1, where: p.where ?? got[`/${p.gid}`] }));
   const hotels = all.flatMap((o) => (o.where ? [{ ...o, at: o.where.at }] : [])), spots = hotels.map((o) => o.at);
@@ -47,7 +45,7 @@ export function StayMap({ to, picks, seen }: { to: string; picks: Choice[]; seen
   const some = spots.length > 0, [waited, setWaited] = useState(false), full = some && (waited || picks.every((p) => p.where || got[`/${p.gid}`] !== undefined));
   useEffect(() => { if (!near || !some) return; const t = setTimeout(() => setWaited(true), 2000); return () => clearTimeout(t); }, [near, some]);
   useEffect(() => { if (KEY && near && slot.current) openGoogle(KEY, slot.current, full ? inTown(spots, airport, sights) : [], !!sights.length); }, [near, full, String(spots)]);
-  useEffect(() => { if (missed && file) file().then(setChart, () => setChart(null)); }, [city, missed]);
+  useEffect(() => { if (!KEY && file) file().then(setChart, () => setChart(null)); }, [city]);
   useLayoutEffect(() => {
     if (flat) return;
     const el = box.current!, measure = () => setW(el.clientWidth), eye = new ResizeObserver(measure);
@@ -55,7 +53,13 @@ export function StayMap({ to, picks, seen }: { to: string; picks: Choice[]; seen
     eye.observe(el);
     return () => eye.disconnect();
   }, [flat]);
-  const h = Math.round(Math.min(Math.max(w * .86, 300), 360)), drawn = missed && chart && w > 0 && spots.length > 0 && layout(chart, w, h, spots, airport, sights), at = live ? arrange(live.put, spots, airport, sights, live.screen) : drawn;
+  const h = Math.round(Math.min(Math.max(w * .86, 300), 360)), ask = missed && near && full && w > 0, aim = ask && KEY && frame(inTown(spots, airport, sights), w, h);
+  // 아래 20px에는 공개 지도의 출처를 적어요.
+  const open = aim && { tiles: cover(aim, w, h), ...arrange(pixel(aim, w, h), spots, airport, sights, [0, 0, w, h - 20], true) }, drawn = ask && !KEY && chart && layout(chart, w, h, spots, airport, sights);
+  const at = live ? arrange(live.put, spots, airport, sights, live.screen, live.still) : open || drawn;
+  // 숙소 자리가 늦어도 번호로 고를 수 있게 해요.
+  const [slow, setSlow] = useState(false), empty = near && !at;
+  useEffect(() => { if (!empty) return; const t = setTimeout(() => setSlow(true), 5000); return () => { clearTimeout(t); setSlow(false); }; }, [empty]);
   const pick = (o: typeof all[0]) => ({ type: 'button' as const, className: 'pin', 'aria-pressed': !place && o.gid === now.gid, 'aria-label': `${o.no}번 숙소 ${o.name}`, onClick: () => { setGid(o.gid); setPlace(undefined); } });
   const points = at && <>
     <svg className="stems" aria-hidden="true">{at.pins.map((p, i) => <g key={i}><line x1={p.x} y1={p.y} x2={p.spot[0]} y2={p.spot[1]} /><circle cx={p.spot[0]} cy={p.spot[1]} r="3" /></g>)}</svg>
@@ -76,12 +80,17 @@ export function StayMap({ to, picks, seen }: { to: string; picks: Choice[]; seen
   return (
     <div className="where">
       <h3>숙소 위치</h3>
-      <p className="hint">{flat ? '번호를 고르면 그 숙소를 구글 지도로 볼 수 있어요.' : `번호나 이름을 고른 뒤 구글 지도로 열어 보세요.${live?.still ? ' 지금은 지도를 움직일 수 없어요.' : !missed && far ? ` 지도를 축소하면 ${far}도 보여요.` : ''}`}{(state === 'blocked' || live?.still || (late && some)) && BLOCK}</p>
+      <p className="hint">{flat ? '번호를 고르면 그 숙소를 구글 지도로 볼 수 있어요.' : `번호나 이름을 고른 뒤 구글 지도로 열어 보세요.${open ? ' 지금은 구글 지도에 연결되지 않아 공개 지도로 보여 드려요.' : live?.still ? ' 지금은 지도를 움직일 수 없어요. 광고 차단을 쓰고 있다면 이 사이트에서는 꺼 보세요.' : !missed && far ? ` 지도를 축소하면 ${far}도 보여요.` : ''}`}</p>
       {flat ? nums : (
         <div className="map" ref={box} style={{ height: h }} role="group" aria-label="지도에서 고르기">
-          {!at && (late ? <div className="late"><p>지도가 늦어지고 있어요</p>{nums}</div> : <p>지도를 불러오고 있어요</p>)}
+          {!at && (slow ? <div className="late"><p>지도가 늦어지고 있어요</p>{nums}</div> : <p>지도를 불러오고 있어요</p>)}
           <div className="google" ref={slot} style={{ visibility: live ? undefined : 'hidden' }} onClick={openOutside} />
-          {live ? createPortal(points, live.pane) : drawn && <>
+          {live ? createPortal(points, live.pane) : open ? <>
+            {/* 조각이 하나도 안 오면 번호만 보여 줘요. */}
+            <div className="tiles" aria-hidden="true">{open.tiles.map(({ src, x, y }) => <img key={src} src={src} alt="" style={{ left: x, top: y }} onError={(e) => { if ([...e.currentTarget.parentElement!.children].every((i) => (i as HTMLImageElement).complete && !(i as HTMLImageElement).naturalWidth)) setDead(true); }} />)}</div>
+            {points}
+            <small className="from" onClick={openOutside}>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</small>
+          </> : drawn && <>
             <svg className="chart" viewBox={drawn.view.join(' ')} aria-hidden="true">
               {(['land', 'green', 'sand', 'airport', 'runway', 'water', 'road', 'edge', 'main'] as const).map((k) => <path key={k} className={k} d={chart![k === 'edge' ? 'main' : k]} />)}
             </svg>
@@ -97,8 +106,8 @@ export function StayMap({ to, picks, seen }: { to: string; picks: Choice[]; seen
         {link('place', placeUrl(place ? place.query : named), '구글 지도로 보기')}
         {!place || place.name === airport.name ? link('route', routeUrl(airport.query, now.where?.at ?? named), place ? `${now.no}번 숙소까지 길찾기` : '공항에서 길찾기') : link('route', routeUrl(now.where?.at ?? named, place.query), `${now.no}번 숙소에서 길찾기`)}
       </p>
-      {/* 구글 지도의 약관(3.2.2)은 이용약관과 개인정보처리방침을 알리게 하고, 그린 지도의 자료는 출처를 적게 해요. 움직이지 않는 지도에는 구글이 출처를 적지 못해서 우리가 적어요. */}
-      {!flat && <p className="credit" onClick={openOutside}>{missed && file !== undefined
+      {/* 구글 지도의 약관(3.2.2)은 이용약관과 개인정보처리방침을 알리게 하고, 그린 지도의 자료는 출처를 적게 해요. 움직이지 않는 지도에는 구글이 출처를 적지 못해서 우리가 적어요. 공개 지도의 출처는 지도 위에 적어요. */}
+      {!flat && !open && <p className="credit" onClick={openOutside}>{!KEY
         ? <>지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, Overture Maps</>
         : <>{live?.still && '지도 데이터 © Google. '}이 지도에는 구글 지도의 <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noreferrer">이용약관</a>과 구글의 <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">개인정보처리방침</a>이 적용돼요.</>}</p>}
     </div>

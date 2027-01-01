@@ -4,14 +4,14 @@ import type { Spot } from '../shared/stays.ts';
 import { frame } from '../src/map.ts';
 
 /** 구글을 흉내 낸 지도. 만든 횟수와 맞춘 자리를 세고, 그리기와 그림 도착을 손으로 일으켜요. */
-function pretend(key: string, net = { blocked: false }) {
+function pretend(key: string, net: { blocked?: boolean; hang?: boolean } = {}) {
   const scripts: string[] = [], fits: object[] = [], maps: Map[] = [], logs: unknown[][] = [];
   class El {
     pictures: { src: string; naturalWidth: number }[] = []; onerror?: () => void;
     parentNode?: El; kids: El[] = []; src = ''; top = false; clientWidth = 350; clientHeight = 300; y = 400;
     getBoundingClientRect() { return { top: this.y, bottom: this.y + 300 }; }
     get isConnected(): boolean { return this.top || !!this.parentNode?.isConnected; }
-    append(k: El) { k.remove(); this.kids.push(k); k.parentNode = this; if (k.src) { scripts.push(k.src); queueMicrotask(() => net.blocked ? k.onerror!() : (globalThis as any)[new URL(k.src).searchParams.get('callback')!]()); } }
+    append(k: El) { k.remove(); this.kids.push(k); k.parentNode = this; if (k.src) { scripts.push(k.src); if (!net.hang) queueMicrotask(() => net.blocked ? k.onerror!() : (globalThis as any)[new URL(k.src).searchParams.get('callback')!]()); } }
     /** 구글이 지도에 붙인 그림 */
     querySelector(name: string) { return this.pictures.find((p) => p.src === name) ?? null; }
     querySelectorAll(query: string) { return this.pictures.filter((p) => p.src.includes(query.match(/"(.+)"/)![1])); }
@@ -66,10 +66,10 @@ test('키가 없으면 구글에 아무것도 묻지 않고, 다음 표에서도
   g.closeGoogle();
   assert.deepEqual([scripts, maps, g.shown()], [[], [], 'off']);
 });
-test('구글이 10초 안에 지도를 못 보여 주면 늦는다고 알리고, 늦게라도 오면 보여 준다', async () => {
+test('구글이 4초 안에 지도를 못 보여 주면 늦는다고 알리고, 늦게라도 오면 보여 준다', async () => {
   const { maps, slot } = pretend('열쇠'), g = await fresh();
   await g.openGoogle('/map-key.json', slot(), spots);
-  pass(9);
+  pass(3);
   assert.equal(g.shown(), undefined);
   pass(1);
   assert.equal(g.shown(), 'late');
@@ -79,25 +79,45 @@ test('구글이 10초 안에 지도를 못 보여 주면 늦는다고 알리고,
   pass(1);
   assert.ok((g.shown() as any).put);
 });
-test('숙소 자리가 오기 전에도 구글 지도를 미리 받아 두고, 10초가 지나면 늦는다고 알린다', async () => {
+test('숙소 자리가 오기 전에도 구글 지도를 미리 받아 두고, 자리를 기다리는 동안은 구글이 늦는다고 하지 않는다', async () => {
   const { scripts, maps, slot } = pretend('열쇠'), g = await fresh(), box = slot();
   await g.openGoogle('/map-key.json', box, []);
   assert.deepEqual([scripts.length, maps.length], [1, 0]);
-  pass(10);
-  assert.equal(g.shown(), 'late');
+  pass(30);
+  assert.equal(g.shown(), undefined);
   await g.openGoogle('/map-key.json', box, spots);
   maps[0].emit('draw'); maps[0].load();
   assert.ok((g.shown() as any).put);
 });
-test('늦었던 지도는 다음 표에서 처음부터 다시 기다린다', async () => {
+test('구글에 닿지 않는 곳에서는 숙소 자리가 오기 전에도 늦는다고 알리고, 다음 표부터 기다리지 않다가, 오면 보여 준다', async () => {
+  const { scripts, maps, slot } = pretend('열쇠', { hang: true }), g = await fresh(), first = slot(), turn = () => new Promise(setImmediate);
+  g.openGoogle('/map-key.json', first, []);
+  await turn();
+  pass(3);
+  assert.equal(g.shown(), undefined);
+  pass(1);
+  assert.equal(g.shown(), 'late');
+  first.top = false;
+  g.closeGoogle();
+  assert.equal(g.shown(), 'late');
+  g.openGoogle('/map-key.json', slot(), spots);
+  await turn();
+  (globalThis as any).onGoogleMaps();
+  await turn();
+  maps[0].emit('draw'); maps[0].load();
+  assert.ok((g.shown() as any).put);
+  assert.deepEqual([scripts.length, maps.length], [1, 1]);
+});
+test('구글 지도 프로그램은 왔는데 그림이 늦었던 지도는, 다음 표에서 처음부터 다시 기다린다', async () => {
   const { maps, slot } = pretend('열쇠'), g = await fresh(), first = slot();
   await g.openGoogle('/map-key.json', first, spots);
-  pass(10);
+  pass(4);
+  assert.equal(g.shown(), 'late');
   first.top = false;
   g.closeGoogle();
   assert.equal(g.shown(), undefined);
   await g.openGoogle('/map-key.json', slot(), spots);
-  pass(9);
+  pass(3);
   assert.equal(g.shown(), undefined);
   maps.at(-1)!.emit('draw'); maps.at(-1)!.load();
   assert.ok((g.shown() as any).put);
@@ -105,10 +125,9 @@ test('늦었던 지도는 다음 표에서 처음부터 다시 기다린다', as
 test('구글 지도 프로그램을 받지 못하면 바로 알리고, 다음 표에서 다시 받는다', async () => {
   const net = { blocked: true }, { scripts, maps, slot } = pretend('열쇠', net), g = await fresh(), first = slot();
   await g.openGoogle('/map-key.json', first, spots);
-  assert.equal(g.shown(), 'blocked');
+  assert.equal(g.shown(), 'late');
   first.top = false;
   g.closeGoogle();
-  assert.equal(g.shown(), undefined);
   net.blocked = false;
   await g.openGoogle('/map-key.json', slot(), spots);
   maps[0].emit('draw'); maps[0].load();
@@ -124,7 +143,7 @@ test('지도가 화면 밖에 있거나 다른 탭을 보는 동안은 기다린
     assert.equal(g.shown(), undefined);
     back();
   }
-  pass(10);
+  pass(4);
   assert.equal(g.shown(), 'late');
 });
 test('화면을 떠난 뒤에는 기다린 시간을 따지지 않는다', async () => {
@@ -210,10 +229,21 @@ test('그림 조각이 모두 막혀도 구글은 다 왔다고 알려서, 온 �
   const { maps, slot } = pretend('열쇠'), g = await fresh();
   await g.openGoogle('/map-key.json', slot(), spots);
   maps[0].emit('draw'); maps[0].emit('tilesloaded');
-  pass(9);
+  pass(3);
   assert.equal(g.shown(), undefined);
   pass(1);
   assert.equal(g.shown(), 'late');
+});
+test('구글이 먼저 깔아 준 그림을 걷어 갔는데 온 조각이 없으면, 빈 지도를 두지 않고 늦는다고 알린다', async () => {
+  const { maps, slot } = pretend('열쇠'), g = await fresh();
+  await g.openGoogle('/map-key.json', slot(), spots);
+  maps[0].zoom = 15; maps[0].emit('zoom_changed'); maps[0].lay(); maps[0].emit('draw');
+  assert.ok((g.shown() as any).put);
+  maps[0].el.pictures = []; maps[0].tile(0); maps[0].emit('tilesloaded');
+  assert.equal(g.shown(), 'late');
+  maps[0].tile();
+  pass(1);
+  assert.ok((g.shown() as any).put);
 });
 test('핀 자리를 알려 주는 구글 프로그램만 막히면, 지도를 멈춰 두고 우리가 셈한 자리에 핀을 놓는다', async () => {
   // 지도를 그리는 프로그램이 막히면 깔아 주는 그림만, 핀 자리를 알려 주는 프로그램이 막히면 조각은 다 와요.

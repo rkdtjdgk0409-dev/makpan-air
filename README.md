@@ -56,7 +56,7 @@ GitHub의 [예약 실행](https://docs.github.com/en/actions/reference/workflows
 - 저장소 Settings의 Secrets and variables → Actions에 `CLOUDFLARE_API_TOKEN`(권한은 Workers Scripts 편집), `CLOUDFLARE_ACCOUNT_ID`, `DISPATCH_TOKEN`(이 저장소만 고른 GitHub 토큰, 권한은 Actions 읽고 쓰기)을 넣어요. 열쇠는 코드나 대화에 붙이지 않아요.
 - 숙소 지도를 구글 지도로 띄우려면 `GOOGLE_MAPS_KEY`도 넣어요. 사이트를 만들 때 `map-key.json`에 담기고, 웹사이트와 토스 앱이 함께 받아 가요. 그래서 비밀 값을 넣거나 지우면 다음에 사이트가 올라갈 때 켜지고 꺼지고, 토스 앱은 새로 올리지 않아도 돼요. 누구나 여는 파일이라, 구글 키 모양(`AIza`로 시작하는 39글자)이 아니면 싣지 않고 실행 기록에 경고만 남겨요.
   - 구글 클라우드에서 결제 계정을 만들고 [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript/get-api-key)를 켠 다음 키를 만들어요. 브라우저에서 누구나 볼 수 있는 값이라, 쓸 수 있는 API는 이것 하나로, 쓸 수 있는 곳은 `https://*.makpanhub.workers.dev/*`, `https://makpan-air.apps.tossmini.com/*`, `https://makpan-air.private-apps.tossmini.com/*`로 제한해요.
-  - [요금](https://developers.google.com/maps/billing-and-pricing/pricing)은 지도를 한 번 띄울 때마다 세고, 한 달에 1만 번까지 무료예요. 하루 한도를 300으로 낮춰 두면 넘지 않아요. 한도를 넘은 날에는 다낭은 그려 둔 지도가, 다른 도시는 구글 지도로 가는 단추만 나와요.
+  - [요금](https://developers.google.com/maps/billing-and-pricing/pricing)은 지도를 한 번 띄울 때마다 세고, 한 달에 1만 번까지 무료예요. 하루 한도를 300으로 낮춰 두면 넘지 않아요. 한도를 넘은 날에는 OpenStreetMap의 공개 지도가 대신 나와요.
 - 넣은 뒤 Actions에서 "가격 새로 모으기"를 한 번 손으로 실행하면 사이트가 올라가고 타이머(`makpan-timer`)가 설치돼요.
 - 간격은 `server/store.ts`의 `EVERY`, 타이머 시각은 `cron/wrangler.jsonc`에서 바꿔요. 타이머를 바꾼 뒤에는 손으로 한 번 더 실행해요.
 
@@ -96,7 +96,8 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 | 제주닷컴 | 수집, 일반 항공권. 국내선이에요. 프로그램이 쓰라고 공개한 [검색 도구](https://www.jeju.com/llms.txt)로 날짜마다 싼 표를 30개까지 찾아요. 왕복은 가는 편과 오는 편을 따로 팔아서 두 값을 더해요. 김포와 부산에서 제주로 가는 노선은 30일 치, 나머지는 7일이나 14일 치예요. |
 | 마이리얼트립 | 수집, 일반 항공권. 프로그램이 쓰라고 공개한 [검색 도구](https://news.hada.io/topic?id=28372)를 써요. 날짜별 최저가 달력으로 싼 날을 고른 다음, 그 날짜의 실제 가격과 시각, 남은 좌석을 찾아요. 1분에 여섯 번쯤만 답해서 한 번에 달력 80개와 검색 80개까지만 묻고, 다음에 돌릴 때 이어서 물어요. 달력 값은 땡처리 표와 견줄 때도 써요. |
 | 마이리얼트립 숙소 | 모아 두지 않고, 표를 열 때 물어요([숙소 창구](#숙소-창구)). 항공권과 같은 [검색 도구](https://mcp-servers.myrealtrip.com/mcp)로 그 도시와 날짜에 많이 찾는 호텔과 리조트, 콘도를 100곳까지 받아요. 두 명이 쓰는 방 하나의 값이에요. 평점 4.3과 후기 30개가 넘는 곳(세 곳이 안 되면 평점 4와 후기 10개) 가운데 싼 열 곳에서 골라요. |
-| Overture Maps | 구글 지도를 못 쓸 때 대신 보여 주는 지도의 땅, 물, 도로. [공개 자료](https://docs.overturemaps.org/attribution/)를 한 번 받아 그려 두었고(`scripts/map.py`), 앱이 따로 받지는 않아요. 대부분 OpenStreetMap에서 온 자료예요. |
+| OpenStreetMap | 구글 지도에 닿지 않을 때 대신 보여 주는 지도 그림. 그때그때 [공개 서버](https://operations.osmfoundation.org/policies/tiles/)에서 받아요. 이용 규칙이 출처를 지도 위에 적고, 정해진 주소를 쓰고, 보이지 않는 곳까지 미리 받지 말라고 해요. 기부로 운영하는 서버라 언제든 막힐 수 있어요. 이름은 현지 글자로 나와요. |
+| Overture Maps | 인터넷을 쓰지 않는 미리보기에 나오는 다낭 지도의 땅, 물, 도로. [공개 자료](https://docs.overturemaps.org/attribution/)를 한 번 받아 그려 두었고(`scripts/map.py`), 앱이 따로 받지는 않아요. 대부분 OpenStreetMap에서 온 자료예요. |
 | Kiwi.com | 수집, 일반 항공권. 프로그램이 쓰라고 공개한 [검색 도구](https://www.kiwi.com/ag/pages/mcp/)로 노선마다 싼 왕복을 찾아요. 많이 가는 도시는 4주를 한 주씩, 나머지는 한 달, 유럽과 미주는 두 달을 봐요. 해외 여행사예요. |
 | 제주항공 | 수집, 일반 항공권. 홈페이지 최저가 달력에서 90일 치 편도 최저가와, 가장 싸게 돌아오는 날을 고른 왕복 값을 만들어요. 비행 시간은 없어요. 외국에서 떠나는 편은 그 나라 돈으로 답할 때가 있어서 원화로 온 답만 써요. 왕복 값이 안 온 노선은 하루 안에 모은 왕복 표를 이어 쓰고, 그것도 없으면 편도 표만 있어요. 첫 화면의 추천 항공권도 가져와요. |
 | 모두투어 | 자동 접속을 차단(403)해서 가격을 가져오지 않아요. 검색 결과 맨 아래에 땡처리 페이지 링크를 둬요. |
@@ -171,9 +172,9 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 - 숙소 세 곳 바로 아래에는 숙소와 공항, 명소를 함께 표시한 지도를 둬요(`StayMap.tsx`). 핀의 번호는 숙소 카드의 번호와 같고, 고른 곳은 구글 지도로 열거나 길찾기로 이어져요. 숙소는 [구글이 권하는 대로](https://developers.google.com/maps/documentation/urls/get-started) 이름과 주소로 찾고, 길찾기는 좌표로 열어서 이름을 못 찾아도 자리는 맞아요.
 - 지도는 구글 지도예요(`google.ts`). 지도까지 내려온 사람에게만 띄우고, 다른 표로 옮겨 가도 만들어 둔 것을 돌려써서 띄운 횟수를 아껴요. 처음 보여 줄 자리는 `map.ts`의 `frame`이 골라서, 핀과 이름이 구글의 확대 단추에 가리지 않아요. 자리를 아는 숙소가 한 곳뿐이면 동네가 보이는 데서 멈춰요. 멀리서 볼 때는 구글의 가게와 장소 이름을 숨기고, 가까이 확대하면 다시 보여 줘요. 한 손가락으로는 화면이 움직이고 두 손가락으로 지도가 움직여요.
 - 광고 차단이나 보안 프로그램이 구글의 기록 파일(`log.js`) 하나만 막아도 지도 조각은 하나도 안 오고, 구글은 아무것도 알려 주지 않아요. 그래서 지도 자리가 보인 지 2초가 되도록 조각이 없으면 구글이 먼저 깔아 주는 움직이지 않는 그림에 핀을 놓아 보여 주고, 조각이 오면 움직이는 지도로 돌아가요. 이 그림은 장소 이름을 숨기면(`styles`) 안 깔아 주고 지도마다 처음 자리의 한 장뿐이라, 이름을 숨기지 않고 자리가 바뀌면 지도를 새로 만들어요. 핀 자리를 알려 주는 프로그램(`overlay.js`)이 막히면 `map.ts`의 `pixel`로 셈해서 놓아요.
-- 키가 없거나, 하루 한도를 넘거나, 구글 지도 프로그램을 받지 못하면 공개 지도 자료로 그려 둔 지도를 대신 보여 줘요. 10초가 넘도록 아무 그림도 안 오면 늦어지고 있다고 알리면서 대신 보여 주다가, 늦게라도 오면 구글 지도로 바꿔요. 그려 둔 지도는 다낭뿐이라, 다른 도시에서는 숙소 번호와 구글 지도로 가는 단추만 나와요. 구글의 [약관](https://cloud.google.com/maps-platform/terms)이 다른 지도와 나란히 쓰지 못하게 해서, 두 지도를 한 화면에 함께 두지 않아요. 지도 아래에 적는 구글의 약관과 그려 둔 지도의 [출처](https://www.openstreetmap.org/copyright)는 지우면 안 돼요.
+- 키가 없거나, 하루 한도를 넘거나, 구글 지도 프로그램을 받지 못하면 OpenStreetMap의 공개 지도를 대신 보여 줘요. 구글 지도 서버에만 닿지 않는 인터넷도 있어요. 4초가 넘도록 구글의 그림이 하나도 안 와도 공개 지도를 먼저 보여 주다가, 늦게라도 오면 같은 자리의 구글 지도로 바꿔요. 구글에 한 번도 닿지 못했으면 다음 표부터는 기다리지 않아요. 공개 지도는 움직이지 않는 그림이라, 화면 밖에 있는 공항은 가장자리에 방향을 적어요. 공개 지도까지 안 오면 숙소 번호와 구글 지도로 가는 단추만 나와요. 구글의 [약관](https://cloud.google.com/maps-platform/terms)이 다른 지도와 나란히 쓰지 못하게 해서, 두 지도를 한 화면에 함께 두지 않아요. 지도 아래에 적는 구글의 약관과 공개 지도 위에 적는 [출처](https://www.openstreetmap.org/copyright)는 지우면 안 돼요.
 - 토스 미니앱에서 [iframe은 쓸 수 없지만](https://techchat-apps-in-toss.toss.im/t/iframe/2574), 지도 프로그램을 [불러와 쓰는 것은 돼요](https://techchat-apps-in-toss.toss.im/t/webview-sdk-script/5189).
-- 명소는 `shared/stays.ts`의 `SIGHTS`에 적은 도시(다낭)만 이름을 직접 표시하고, 다른 도시에서는 구글이 아는 명소의 이름을 그대로 보여 줘요. 명소를 더하거나 대신 보여 줄 지도를 그리려면 `scripts/map.py`를 써요(쓰는 법은 파일 첫머리에 있어요).
+- 명소는 `shared/stays.ts`의 `SIGHTS`에 적은 도시(다낭)만 이름을 직접 표시하고, 다른 도시에서는 구글이 아는 명소의 이름을 그대로 보여 줘요. 명소를 더하거나 미리보기에 나올 지도를 그리려면 `scripts/map.py`를 써요(쓰는 법은 파일 첫머리에 있어요).
 - 마이리얼트립이 도시를 다른 이름으로 적거나 이웃 도시의 숙소를 섞어 주면 `server/stays.ts`의 `TOWNS`에 적어요. 공항의 자리는 `shared/airports.ts`에 있어요.
 
 저장과 비교

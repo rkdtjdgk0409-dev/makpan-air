@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CITIES, cityOf } from '../shared/places.ts';
 import { airportOf, distance, SIGHTS, type Place, type Spot } from '../shared/stays.ts';
-import { arrange, frame, inTown, layout, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
+import { arrange, cover, frame, inTown, layout, pixel, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
 
 const chartOf = (city: string): Chart => JSON.parse(readFileSync(new URL(`../src/maps/${CITIES.find((c) => c.city === city)!.codes[0]}.json`, import.meta.url), 'utf8'));
 const danang = chartOf('다낭'), airport = airportOf('DAD'), sights = SIGHTS.다낭;
@@ -91,6 +91,19 @@ test('구글 지도의 첫 화면에는 시내 명소의 이름까지 잘리지 
     if (w >= 320) assert.equal(z, 13, `${w}`);
     for (const { place, box: [left, top, right, bottom] } of marks.filter((m) => !m.place.far)) assert.ok(left >= 0 && top >= 0 && right <= w && bottom <= h, `${w} ${place.name}`);
     for (const p of pins) assert.ok(p.x >= 14 && p.y >= 14 && p.x <= w - 14 && p.y <= h - 14, `${w} ${p.x} ${p.y}`);
+  }
+});
+test('공개 지도의 조각이 화면을 빈틈없이 덮고, 핀과 같은 자리에 놓인다', () => {
+  // 조각의 번호는 OpenStreetMap 위키의 식으로 따로 셈했어요. 이곳은 15단계에서 가로 28717.4656번째, 세로 13014.9772번째예요.
+  const osaka = { center: { lat: 34.6786, lng: 135.4995 }, zoom: 15 };
+  for (const [w, h] of [[280, 300], [350, 301], [440, 360]]) {
+    const l = cover(osaka, w, h), here = l.find((t) => t.src === 'https://tile.openstreetmap.org/15/28717/13014.png')!, [x, y] = pixel(osaka, w, h)([34.6786, 135.4995]);
+    assert.ok(Math.hypot(here.x + .4656 * 256 - x, here.y + .9772 * 256 - y) < 1, `${w} ${here.x} ${here.y}`);
+    for (const [n, size] of [['x', w], ['y', h]] as const) {
+      const at = [...new Set(l.map((t) => t[n]))].sort((a, b) => a - b);
+      assert.ok(at[0] <= 0 && at[0] > -256 && at.at(-1)! < size && at.at(-1)! + 256 >= size && at.every((v, i) => !i || v - at[i - 1] === 256), `${w} ${n} ${at}`);
+    }
+    assert.equal(new Set(l.map((t) => t.src)).size, l.length);
   }
 });
 const far = (code: string): Place => ({ ...airportOf(code), far: true }), osaka: Spot[] = [[34.67464, 135.50507], [34.675696, 135.497262], [34.68226, 135.49465]];
