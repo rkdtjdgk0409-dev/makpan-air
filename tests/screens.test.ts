@@ -7,7 +7,7 @@ import { parseQuery, toParams } from '../shared/query.ts';
 import { firstBudget, inBudget, priceRange, showcase, sureFirst } from '../src/budget.ts';
 import { shelves } from '../src/shelves.ts';
 import { applyFilter, conditions, NO_FILTER, sorted } from '../src/filter.ts';
-import { checked, dawnNote, guide, man, outdated, shareText, staySums, stayWhy, versus, whenLines } from '../src/format.ts';
+import { cantSeat, checked, dawnNote, guide, man, outdated, roomNote, shareText, splitLabel, staySums, stayWhy, versus, whenLines } from '../src/format.ts';
 import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeCond, toggleCond, togglePick } from '../src/kept.ts';
 import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
 import { nightsOf } from '../shared/stays.ts';
@@ -185,12 +185,22 @@ test('새벽에 내리거나 떠나는 표는 현지 날짜로 알려 주고, �
     ['1.3(일) 새벽 도착 · 1.5(화) 새벽 현지 출발', '1.5(화) 새벽 현지 출발', '', '']);
   assert.equal(checked('2026-12-31T12:10:13Z'), '12.31 21:10 확인');
 });
-test('숙소 값은 1박, 묵는 동안, 항공권과 합친 1인 값을 나란히 적는다', () => {
-  assert.deepEqual(staySums(3, 119931, 518900), [['1박', '39,977원'], ['3박', '119,931원'], ['항공권과 합치면 1인', '518,900원']]);
+test('숙소 값은 1박, 묵는 동안, 항공권과 합친 값을 그 인원만큼 적는다', () => {
+  const sums = (...a: Parameters<typeof staySums>) => staySums(...a).map((s) => Object.values(s));
+  assert.deepEqual(sums(3, 119931, 399000, 1), [['1박', '39,977원'], ['3박', '119,931원'], ['항공권 합쳐 1인', '518,900원']]);
+  // 여럿이면 모두가 낼 값을 먼저, 한 사람 몫은 작게 적어요.
+  assert.deepEqual(sums(3, 258048, 299000, 5), [['1박', '86,016원'], ['3박', '258,048원'], ['항공권 합쳐 5명', '1,753,048원', '1인 350,600원']]);
   // 하룻밤이면 1박 값과 묵는 동안의 값이 같아서 한 번만 적어요.
-  assert.deepEqual(staySums(1, 80000, 480000), [['1박', '80,000원'], ['항공권과 합치면 1인', '480,000원']]);
+  assert.deepEqual(sums(1, 80000, 400000, 1), [['1박', '80,000원'], ['항공권 합쳐 1인', '480,000원']]);
 });
-
+test('방을 어떻게 나누는지, 무엇을 견준 값인지 인원에 맞게 적는다', () => {
+  assert.deepEqual([splitLabel([[5, 1]]), splitLabel([[3, 1], [2, 1]]), splitLabel([[2, 3]])], ['객실 1개에 5명', '3인실 1개 + 2인실 1개', '2인실 3개']);
+  assert.deepEqual([1, 2, 4].map(roomNote), ['혼자 쓰는 객실 1개 값이에요.', '둘이 함께 쓰는 객실 1개 값이에요.', '4명이 객실 1개에 묵거나 방을 나누는 것 가운데 더 싼 값이에요.']);
+});
+test('남은 좌석보다 사람이 많거나 몇 명부터 파는 표면, 함께 탈 수 없다고 알려 준다', () => {
+  const say = (o: Partial<Deal>, people: number) => cantSeat({ ...deal({ id: 'x' }), ...o }, people);
+  assert.deepEqual([say({ seats: 3 }, 5), say({ seats: 5 }, 5), say({}, 5), say({ minPeople: 2 }, 1), say({ minPeople: 2 }, 2)], ['이 표는 3석만 남아서 5명이 함께 탈 수 없어요.', '', '', '이 표는 2명부터 살 수 있어요.', '']);
+});
 test('숙소를 그 날짜로 잡은 까닭은 새벽에 오가거나 시각을 모를 때만 적는다', () => {
   const at = (o: Partial<Deal>) => { const n = nightsOf(byId([deal({ id: 'x', ...o })], ['x'], today)[0]); return n && stayWhy(n); };
   const day = { out: { dep: '09:00', arr: '12:00' }, back: { dep: '13:00' } }, early = { dep: '20:55', arr: '00:20', arrDayOffset: 1 }, leave = { dep: '01:20' };

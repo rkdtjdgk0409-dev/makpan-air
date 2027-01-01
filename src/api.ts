@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Deal, Hit, Overview, Query, SearchResponse } from '../shared/types.ts';
 import { toParams } from '../shared/query.ts';
 
@@ -52,17 +52,18 @@ async function askRelay(path: string) {
 }
 /** 여러 가지를 함께 물어서 온 것부터 돌려줘요. 기다리는 답은 undefined, 못 받은 답은 null이에요. */
 export function useRelay<T>(paths: string[]) {
-  const [got, set] = useState<Record<string, T | null>>({}), [turn, again] = useState(0);
+  const [got, set] = useState<Record<string, T | null>>({}), [turn, again] = useState(0), asked = useRef(false);
   useEffect(() => {
     let on = true;
     const ask = () => {
+      asked.current = paths.length > 0;
       for (const p of paths) {
         if (!answers.has(p)) answers.set(p, askRelay(p).catch(() => { answers.delete(p); return null; }));
         answers.get(p)!.then((d) => { if (on) set((g) => ({ ...g, [p]: d as T | null })); });
       }
     };
-    // 물을 수 있는 횟수가 적어서, 1초쯤 머문 표만 물어요. 목록에서 빠르게 넘겨 본 표까지 묻지 않아요.
-    const wait = setTimeout(ask, paths.every((p) => answers.has(p)) ? 0 : 1000);
+    // 물을 수 있는 횟수가 적어서, 1초쯤 머문 표만 물어요. 목록에서 빠르게 넘겨 본 표까지 묻지 않아요. 보던 표에서 인원을 바꾸면 바로 물어요.
+    const wait = setTimeout(ask, asked.current || paths.every((p) => answers.has(p)) ? 0 : 1000);
     return () => { on = false; clearTimeout(wait); };
   }, [String(paths), turn]);
   return { got, retry: () => { set({}); again((n) => n + 1); } };

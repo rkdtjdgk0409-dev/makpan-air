@@ -18,7 +18,8 @@ const TOWNS: Record<string, { ask?: string; towns?: string; far?: string }> = {
   마카오: { towns: '마카오|코타이' }, 옌지: { towns: '옌볜 조선족 자치주', far: '안투 현' }, 하이퐁: { far: '깟 하이' }, 구이린: { far: '양숴|룽성 각족 자치현' }, 장자제: { towns: '장지아지에' }, 타이베이: { towns: '타이베이|신베이' },
   라스베이거스: { towns: '라스베이거스|파라다이스' },
 };
-const ROOMS = /^(호텔|리조트|아파트호텔|콘도|콘도 리조트)$/;
+/** 객실 하나로 빌리는 숙소. 도미토리와 침대 하나를 파는 곳은 넣지 않아요. */
+const HOTEL = /^(호텔|리조트|아파트호텔|콘도|콘도 리조트)$/, HOUSE = /^(펜션|아파트|빌라|프라이빗 독채|료칸|한옥)$/;
 
 interface Listed { gid: number; name: string; description: string; additionalPrice?: string | null; rating: number; reviewCount?: string; tags?: string[] }
 const digits = (s = '') => Number(s.replace(/\D/g, ''));
@@ -30,25 +31,36 @@ export function parseStays(list: Listed[], nights: number, city: string): Room[]
     // '3.5성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남'. 성급과 동네는 없을 때도 있고, 국내 숙소에는 나라가 없고, 싱가포르와 괌은 나라가 곧 도시예요.
     const parts = s.description.split(' · ').map((t) => t.trim()), grade = parts[0].endsWith('성급') ? parts.shift()! : '', [kind, ...where] = parts;
     const night = digits(/세금포함 ([\d,]+)원/.exec(s.additionalPrice ?? '')?.[1]), reviews = digits(s.reviewCount);
-    if (!ROOMS.test(kind) || !where.slice(-2).some((w) => known.includes(w)) || far.split('|').includes(where[0]) || !night || s.rating < 4 || reviews < 10) return [];
-    return [{ gid: s.gid, name: s.name.replace(/^\[.*?\]/, '').trim(), grade, area: [city, towns].includes(where[0]) ? '' : where[0], rating: s.rating, reviews, total: night * nights, free: !!s.tags?.includes('무료취소') }];
+    const house = HOUSE.test(kind);
+    if (!(house || HOTEL.test(kind)) || !where.slice(-2).some((w) => known.includes(w)) || far.split('|').includes(where[0]) || !night || s.rating < 4 || reviews < 10) return [];
+    return [{ gid: s.gid, name: s.name.replace(/^\[.*?\]/, '').trim(), grade, area: [city, towns].includes(where[0]) ? '' : where[0], rating: s.rating, reviews, total: night * nights, free: !!s.tags?.includes('무료취소'), ...(house && { kind }) }];
   });
 }
 
 /** 자리를 미리 알아 둔 숙소에는 자리를 붙여요. 물을 수 있는 횟수가 적어서, 자주 추천되는 숙소의 자리는 모아 두고 써요(scripts/sample-stays.ts). */
 export const placed = (rooms: Room[], known: Record<string, Where> = spots as unknown as Record<string, Where>) => rooms.map((r) => (known[r.gid] ? { ...r, where: known[r.gid] } : r));
 
-/** 그 도시에서 그 날짜에 묵을 수 있는, 많이 찾는 숙소. 한 명과 두 명의 값이 거의 같아서 두 명이 쓰는 방 하나로 물어요. */
-export async function findStays(code: string, from: string, to: string): Promise<Found> {
-  const city = cityOf(code);
-  // 검색 도구는 안에서 시간이 넘으면 숙소가 수천 곳이라면서 빈 목록을 주고, 같은 것을 또 물으면 그 빈 목록을 다시 줘요. 그래서 수를 줄여 다시 물어요.
-  for (const size of [100, 60]) {
-    const { stays = [], pagination } = await callTool<{ stays?: Listed[]; pagination?: { totalCount?: number } }>(MCP, 'searchStays', {
-      keyword: TOWNS[city]?.ask ?? city, checkIn: from, checkOut: to, adultCount: 2, isDomestic: isKorea(code), size, stayTypes: ['HOTELS', 'RESORTS'], minReviewRating: 4,
-    }, 0);
-    if (stays.length || !pagination?.totalCount) return { at: new Date().toISOString(), rooms: placed(parseStays(stays, diffDays(from, to), city)) };
-  }
-  throw new Error(`${city} 숙소 목록이 비어 있어요`);
+/** 정한 시간 안에 온 답만 받아요. */
+const within = <T>(work: Promise<T>, ms: number) => new Promise<T | undefined>((done) => { const t = setTimeout(done, ms); work.then((v) => { clearTimeout(t); done(v); }); });
+
+/** 그 도시에서 그 날짜에 그 인원이 객실 하나에 묵을 수 있는, 많이 찾는 숙소. 검색 도구는 인원을 넣으면 그 인원이 함께 쓰는 가장 싼 객실의 값을 주고, 그런 객실이 없는 곳에는 값을 비워 둬요. */
+export async function findStays(code: string, from: string, to: string, adult = 2, child = 0, patience = 3000): Promise<Found> {
+  const city = cityOf(code), nights = diffDays(from, to);
+  const ask = async (stayTypes: string[]) => {
+    // 검색 도구는 안에서 시간이 넘으면 숙소가 수천 곳이라면서 빈 목록을 주고, 같은 것을 또 물으면 그 빈 목록을 다시 줘요. 그래서 수를 줄여 다시 물어요.
+    for (const size of [100, 60]) {
+      const { stays = [], pagination } = await callTool<{ stays?: Listed[]; pagination?: { totalCount?: number } }>(MCP, 'searchStays', {
+        keyword: TOWNS[city]?.ask ?? city, checkIn: from, checkOut: to, adultCount: adult, childCount: child, isDomestic: isKorea(code), size, stayTypes, minReviewRating: 4,
+      }, 0);
+      if (stays.length || !pagination?.totalCount) return parseStays(stays, nights, city);
+    }
+    throw new Error(`${city} 숙소 목록이 비어 있어요`);
+  };
+  // 네 명부터는 한데 묵기 좋은 펜션과 아파트도 찾아요. 함께 물으면 많이 찾는 호텔에 밀려 하나도 안 나와서 따로 물어요.
+  const first = ask(['HOTELS', 'RESORTS']), second = adult + child > 3 && ask(['PENSION_PRIVATEHOUSE', 'TRADITIONAL_ACCOMMODATION']).catch(() => undefined), hotels = await first;
+  // 너무 자주 물었으면 1분까지 기다려야 해서, 호텔보다 많이 늦으면 호텔만 보여 줘요.
+  const houses = second ? await within(second, patience) : [];
+  return { at: new Date().toISOString(), rooms: placed([...hotels, ...houses ?? []]), ...(!houses && { part: true }) };
 }
 
 interface Detail { location?: { latitude: number; longitude: number; address?: string }; rooms?: { ratePlan?: { checkInTime?: string } }[] }

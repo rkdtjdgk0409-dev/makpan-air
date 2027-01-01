@@ -3,7 +3,7 @@ import { addDays, short } from '../shared/dates.ts';
 import { cityOf, fromLabel } from '../shared/places.ts';
 import { homeward, saving } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { dawnIn, dawnOut, type Nights } from '../shared/stays.ts';
+import { dawnIn, dawnOut, type Nights, type Split } from '../shared/stays.ts';
 
 export const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 /** 좁은 가격표에 쓰는 만원 단위. 실제보다 싸 보이지 않게 천원 자리에서 올려요. */
@@ -28,11 +28,23 @@ export const stayWhy = (n: Nights) => (n.unsure ? [`도착 시각을 몰라서 $
   n.early && '예약할 때 새벽에 도착한다고 적어 주세요.',
 ]).filter(Boolean).join(' ');
 
-/** 숙소 카드에 나란히 적는 값. stay는 묵는 동안의 방값, each는 항공권과 합쳐 한 사람이 내는 값이에요. */
-export function staySums(nights: number, stay: number, each: number) {
-  const night: [string, number] = ['1박', stay / nights], all: [string, number] = [`${nights}박`, stay];
-  return [night, ...(nights > 1 ? [all] : []), ['항공권과 합치면 1인', each] as const].map(([name, sum]) => [name, won(Math.round(sum))] as const);
+/** 항공권과 방값을 합쳐 한 사람이 내는 값. 방값은 모두가 똑같이 나눠요. */
+export const perPerson = (flight: number, stay: number, people: number) => Math.round((flight + stay / people) / 100) * 100;
+/** 숙소 카드에 나란히 적는 값. stay는 묵는 동안 모두의 방값, flight는 한 사람의 항공권이에요. 여럿이면 모두가 낼 값 아래에 한 사람 몫도 적어요. */
+export function staySums(nights: number, stay: number, flight: number, people: number): { name: string; sum: string; each?: string }[] {
+  const each = won(perPerson(flight, stay, people));
+  return [
+    { name: '1박', sum: won(Math.round(stay / nights)) }, ...(nights > 1 ? [{ name: `${nights}박`, sum: won(stay) }] : []),
+    people > 1 ? { name: `항공권 합쳐 ${people}명`, sum: won(flight * people + stay), each: `1인 ${each}` } : { name: '항공권 합쳐 1인', sum: each },
+  ];
 }
+/** 방을 어떻게 나누는지, '3인실 1개 + 2인실 1개' */
+export const splitLabel = (split: Split) => (split.length === 1 && split[0][1] === 1 ? `객실 1개에 ${split[0][0]}명` : split.map(([size, count]) => `${size}인실 ${count}개`).join(' + '));
+/** 숙소 값이 몇 명의 어떤 방 값인지 */
+export const roomNote = (people: number) => (people > 2 ? `${people}명이 객실 1개에 묵거나 방을 나누는 것 가운데 더 싼 값이에요.` : `${people > 1 ? '둘이 함께' : '혼자'} 쓰는 객실 1개 값이에요.`);
+/** 이 표로는 그 인원이 함께 못 가는 까닭. 갈 수 있으면 비어 있어요. */
+export const cantSeat = (h: Pick<Hit, 'seats' | 'minPeople'>, people: number) =>
+  h.seats !== undefined && h.seats < people ? `이 표는 ${h.seats}석만 남아서 ${people}명이 함께 탈 수 없어요.` : h.minPeople && people < h.minPeople ? `이 표는 ${h.minPeople}명부터 살 수 있어요.` : '';
 
 /** 판매처 화면이 어디까지 맞춰져 열리는지, 거기서 무엇을 골라야 하는지 */
 export function guide(h: Hit) {

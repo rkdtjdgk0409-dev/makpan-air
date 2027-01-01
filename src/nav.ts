@@ -60,6 +60,8 @@ export function useStack<T extends object>(first: () => T, isSheet: (v: T) => bo
     if (toTop) { spots.current[i] = 0; target.current = 0; }
     set({ list: list.map((v, k) => (k === i ? { ...v, ...p } : v)), at });
   }, []);
+  /** 쌓아 둔 화면을 모두 바꿔요. 표 화면에서 인원을 바꾸면, 뒤로 갔을 때의 목록도 그 인원이어야 해요. */
+  const patchAll = useCallback((f: (v: T) => T) => { const { list, at } = now.current; set({ list: list.map(f), at }); }, []);
   /** 버튼을 빠르게 두 번 눌러도 한 번만 돌아가서 앱 밖으로 나가지 않아요. then은 돌아간 다음에 해요. */
   const pop = useCallback((steps = 1, then?: () => void) => {
     if (leaving.current) return;
@@ -68,5 +70,5 @@ export function useStack<T extends object>(first: () => T, isSheet: (v: T) => bo
     history.go(-steps);
   }, []);
   const at = pageAt();
-  return { page: nav.list[at], sheets: nav.list.slice(at + 1, nav.at + 1), depth: at, canPop: nav.at > 0, push, pop, patchPage };
+  return { page: nav.list[at], sheets: nav.list.slice(at + 1, nav.at + 1), depth: at, canPop: nav.at > 0, push, pop, patchPage, patchAll };
 }

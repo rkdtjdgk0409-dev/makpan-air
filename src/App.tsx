@@ -22,9 +22,9 @@ import { SendSheet, ShareApp } from './Share.tsx';
 import { entering, onSend, track, type Message } from './toss.ts';
 import { compareUrl, dealUrl, fromUrl, newResults, plainQuery, toUrl, type ResultsView, type Sort } from './view.ts';
 
-type SheetView = { name: Field | 'edit' | 'filter' | 'share' } | { name: 'region'; region: string } | ({ name: 'send' } & Message);
+type SheetView = { name: Field | 'edit' | 'filter' | 'share' | 'guests' } | { name: 'region'; region: string } | ({ name: 'send' } & Message);
 type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | { name: 'compare'; ids: string[]; q: Query };
-const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기', send: '공유' };
+const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', guests: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기', send: '공유' };
 const isSheet = (v: PageView | SheetView): v is SheetView => v.name in TITLES;
 /** 토스가 위쪽 막대를 그려 주지 않는 곳. 미리보기와 웹사이트에서는 직접 그려요. */
 const OUTSIDE = import.meta.env.MODE === 'preview' || import.meta.env.MODE === 'web';
@@ -43,7 +43,7 @@ const useWide = () => useSyncExternalStore((say) => { const m = matchMedia(WIDE)
 
 export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me; picks: Hit[]; conds: Cond[]; last?: string }) {
   const today = todayKST(), wide = useWide();
-  const { page: top, sheets, depth, canPop, push, pop, patchPage } = useStack<PageView | SheetView>(opened, isSheet);
+  const { page: top, sheets, depth, canPop, push, pop, patchPage, patchAll } = useStack<PageView | SheetView>(opened, isSheet);
   const page = top as PageView, list = page.name === 'results' ? page : page.name === 'shared' ? page.list : undefined;
   useEffect(() => onSend((m) => push({ name: 'send', ...m })), [push]);
   const [q, setQ] = useState<Query>(() => list?.q ?? (page.name === 'compare' ? page.q : { ...plainQuery(today), ...me?.q }));
@@ -55,6 +55,11 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
     setQ((o) => ({ ...o, ...p }));
     if (p.to !== undefined && page.name === 'home') aim.current = p.to;
     if ('from' in p || 'adult' in p) saveMe({ ...q, ...p }, picked);
+  };
+  /** 표 화면의 숙소 칸에서 바꾼 인원. 검색 칸과 달리 바로 쓰고, 뒤에 있는 목록도 함께 바꿔요. */
+  const setPeople = (p: Partial<Query>) => {
+    patch(p);
+    patchAll((v) => ('q' in v ? { ...v, q: { ...v.q, ...p } } : v.name === 'shared' ? { ...v, list: { ...v.list, q: { ...v.list.q, ...p } } } : v));
   };
   const waiting = useRef<ReturnType<typeof setTimeout>>();
   const setBudget = (n: number) => {
@@ -111,7 +116,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   const go = (v: ResultsView, entry: string) => { entering(entry); push(v); };
   const show = (query: Query, max: number) => (hit: Hit, l: RegularFare[] = regular) => push({ name: 'detail', hit, q: query, cap: max, regular: l });
   const detail = (view: Omit<DetailView, 'name'>, beside?: boolean) => (
-    <Detail key={view.hit.id} view={view} today={today} show={show(view.q, view.cap)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} beside={beside} />
+    <Detail key={view.hit.id} view={view} today={today} show={show(view.q, view.cap)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} beside={beside} askPeople={() => push({ name: 'guests' })} />
   );
   const compare = (l: Hit[], query: Query) => { track('compare', { count: l.length }); push({ name: 'compare', ids: l.map((h) => h.id), q: query }); };
   const form = { q, patch, open: (name: Field) => push({ name }) };
@@ -172,6 +177,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
           {v.name === 'region' && <RegionSheet region={v.region} from={q.from} value={q.to} cities={info?.cities} pick={(to) => { patch({ to }); pop(2); }} />}
           {v.name === 'dates' && <Calendar q={q} today={today} done={(p) => { patch(p); pop(); }} />}
           {v.name === 'people' && <PassengerSheet q={q} done={(p) => { patch(p); pop(); }} />}
+          {v.name === 'guests' && <PassengerSheet q={'q' in page ? page.q : page.name === 'shared' ? page.list.q : q} done={(p) => { setPeople(p); pop(); }} />}
           {v.name === 'filter' && page.name === 'results' && <FilterSheet q={page.q} value={page.filter} done={(filter, query) => { patchPage({ ...newResults(query), sort: page.sort, grouped: page.grouped, filter, tab: undefined, over: undefined, moved: undefined }, true); pop(); }} />}
         </Sheet>
       ))}

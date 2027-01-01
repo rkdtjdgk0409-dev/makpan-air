@@ -5,7 +5,7 @@ import { addDays, diffDays, short } from '../shared/dates.ts';
 import { compareLinks, compareReturn, saving, tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { compareRows } from './compare.ts';
-import { checked, guide, passengerLabel, shareText, won } from './format.ts';
+import { cantSeat, checked, guide, passengerLabel, perPerson, shareText, won } from './format.ts';
 import { Links } from './Links.tsx';
 import { Instead } from './Picks.tsx';
 import { CompareButton, dots, FEES, SaveButton, Tools } from './Row.tsx';
@@ -70,18 +70,21 @@ interface Props {
   show: (h: Hit) => void; open: (v: ResultsView) => void;
   /** 이 노선의 조건을 저장했는지, 저장하기 */
   kept: (v: ResultsView) => boolean; keep: (v: ResultsView) => void;
+  /** 인원을 고르는 시트 열기 */
+  askPeople: () => void;
   /** 넓은 화면에서 목록 옆에 펼쳤으면 true */
   beside?: boolean;
 }
 
-export function Detail({ view: { hit: listed, q, cap, regular }, today, show, open, kept, keep, beside }: Props) {
+export function Detail({ view: { hit: listed, q, cap, regular }, today, show, open, kept, keep, askPeople, beside }: Props) {
   const src = SOURCES[listed.source], city = cityOf(listed.to), { saved } = useContext(Tools);
   const now = useCheck(listed.id, src.bulk);
   // 다시 확인한 값이 있으면 화면의 값과 좌석을 그 값으로 바꿔요.
   const hit = typeof now === 'object' && now.state === 'ok' ? { ...listed, price: now.price, seats: now.seats, collectedAt: now.collectedAt } : listed;
   const state = now === 'asking' ? now : now?.state;
   const people = q.adult + q.child, stay = useRooms(hit, q, today), stays = useRef<HTMLDivElement>(null);
-  const list = newResults({ ...q, trip: hit.trip, from: q.from || hit.from, to: `city:${city}` }, cap);
+  const list = newResults({ ...q, trip: hit.trip, from: q.from || hit.from, to: `city:${city}` }, cap), why = cantSeat(hit, people);
+  const cant = why && <>{why} <button className="link" onClick={() => open(list)}>{people}명이 탈 표 찾기</button></>;
 
   // 판매처로 나갔다가 이 화면으로 돌아왔는지
   const left = useRef(false), [back, setBack] = useState(false);
@@ -115,7 +118,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         <p className="state-line">{dots([hit.confirmed === false ? '출발 미확정' : hit.confirmed && '출발 확정', hit.seats !== undefined && `${hit.seats}석 남음`, `${src.name} ${checked(hit.collectedAt)}`])}</p>
         {/* 숙소를 기다릴 때도 한 줄을 차지해서, 값이 온 뒤에 아래 단추가 밀리지 않아요. */}
         {stay.now && !stay.now.unsure && <p className="state-line">{stay.state === 'ok'
-          ? <a href="#stays" onClick={(e) => { e.preventDefault(); stays.current?.scrollIntoView(); }}>숙소까지 더하면 1인 {won(stay.each(stay.picks[0].total))}부터</a>
+          ? <a href="#stays" onClick={(e) => { e.preventDefault(); stays.current?.scrollIntoView(); }}>숙소까지 더하면 1인 {won(perPerson(hit.price, stay.picks[0].total, people))}부터</a>
           : <span>{stay.state === 'asking' ? '숙소까지 더한 값을 찾고 있어요' : stay.state === 'failed' ? (PREVIEW ? '이 표의 숙소는 미리보기에 담지 않았어요' : '숙소 가격은 받지 못했어요') : '이 날짜에 맞는 숙소는 찾지 못했어요'}</span>}</p>}
         <div className="acts" aria-live="polite"><SaveButton h={hit} label /><CompareButton h={hit} label /><button onClick={share}><Icon name="send" />{said ?? '보내기'}</button></div>
       </header>
@@ -128,6 +131,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
             : `방금 확인하니 ${won(listed.price)}에서 ${won(hit.price)}으로 바뀌었어요`}
         </p>
       )}
+      {cant && <p className="asked news" role="status">{cant}</p>}
       {back && <Back seller={src.name} stay={stay.picks.length > 0} close={() => setBack(false)} list={list} id={hit.id} show={show} open={open} />}
       {saved.some((s) => s.id === hit.id) && !kept(list) && (
         <p className="asked news">{city} 조건도 저장해 두면 다음에 열 때 새 표를 세어 드려요. <button className="link" onClick={() => keep(list)}>조건 저장</button></p>
@@ -149,7 +153,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         {mind.length > 0 && <ul className="mindful">{mind.map((m) => <li key={m}>{m}</li>)}</ul>}
       </section>
 
-      <div ref={stays}><StaySection h={hit} q={q} stay={stay} /></div>
+      <div ref={stays}><StaySection h={hit} q={q} stay={stay} askPeople={askPeople} cant={cant} /></div>
 
       <section>
         <h2>가격 비교</h2>
