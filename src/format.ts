@@ -81,6 +81,11 @@ export function whenLines(h: Hit, exact = false) {
   return real([`${at(h.depart, h.out)} 출발`, h.ret && (homeAt(h, true) ?? (h.back?.dep ? `${at(h.ret, h.back)} 현지 출발` : `${short(h.ret)} ${homeward(h.to)}`))]);
 }
 
+/** '1.6(수) → 1.10(일)'. 날짜를 고르는 표는 파는 기간과 일수예요. */
+export function days(h: Hit, exact = false) {
+  if (!exact && pickDay(h)) return `${short(h.depart)} ~ ${short(h.departTo)} 출발${h.stayDays ? `, ${h.stayDays}일` : ''}`;
+  return h.ret ? `${short(h.depart)} → ${short(h.ret)}` : `${short(h.depart)} 출발`;
+}
 /** 표 하나를 친구에게 보낼 때의 글 */
 export function shareText(h: Hit, people: number) {
   return real([`${cityOf(h.from)}에서 ${cityOf(h.to)}, ${h.trip === 'round' ? '왕복' : '편도'} 1인 ${won(h.price)}${h.priceIsFrom ? '부터' : ''}`, `${whenLines(h).join(', ')} (${h.airline})`,

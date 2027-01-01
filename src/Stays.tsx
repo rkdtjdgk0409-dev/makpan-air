@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Hit, Query } from '../shared/types.ts';
 import { AIRPORT_AT } from '../shared/airports.ts';
-import { cityOf, place } from '../shared/places.ts';
+import { cityOf } from '../shared/places.ts';
 import { short } from '../shared/dates.ts';
-import { askSizes, distance, doorsOf, nightsOf, pickStays, plansFor, stayLink, stayPath, type Choice, type Found } from '../shared/stays.ts';
+import { distance, doorsOf, stayLink, type Choice, type Found } from '../shared/stays.ts';
 import { PREVIEW, useRelay } from './api.ts';
-import { checked, passengerLabel, roomNote, splitLabel, staySums, stayWhy } from './format.ts';
+import { checked, passengerLabel, roomNote, splitLabel, staySums, stayWhy, won } from './format.ts';
+import { lastNight, nightSum, roomAsk, roomsOf } from './rooms.ts';
 import { dots } from './Row.tsx';
 import { askKey, StayMap } from './StayMap.tsx';
 import { Icon } from './Sticker.tsx';
@@ -13,22 +14,17 @@ import { openOutside, track } from './toss.ts';
 
 const WHY: Record<Choice['why'], string> = { low: '총액이 가장 싼 곳', one: '다 같이 객실 하나에 묵는 가장 싼 곳', most: '후기가 가장 많은 곳', best: '평이 가장 좋은 곳' };
 
-/** 비행 시각에 맞춰 방을 잡을 날과, 그 도시에서 그 날짜에 이 인원이 묵을 숙소. 표를 열거나 인원을 바꿀 때마다 새로 물어요. */
-export function useRooms(h: Hit, q: Query, today: string) {
-  const trip = nightsOf(h), now = trip && trip.in >= today && place(h.to) ? trip : undefined;
-  const sizes = now ? askSizes(q).map(({ size, guests }) => ({ size, path: stayPath(h.to, now.in, now.out, guests) })) : [];
-  const { got, retry } = useRelay<Found>(sizes.map((s) => s.path)), waiting = sizes.some((s) => got[s.path] === undefined);
-  const lists = sizes.flatMap(({ size, path }) => { const found = got[path]; return found ? [{ size, ...found }] : []; });
-  // 방 크기마다 따로 물어서, 한꺼번에 많이 물은 때는 하나가 1분까지 늦어요. 다 오기를 5초만 기다리고 온 것부터 보여 줘요.
-  const key = sizes.map((s) => s.path).join(), some = lists.length > 0, [late, setLate] = useState('');
+/** 표마다 비행 시각에 맞춰 방을 잡을 날과, 그 도시에서 그 날짜에 이 인원이 묵을 숙소. 표를 열거나 인원을 바꿀 때마다 새로 물어요. */
+export function useStays(hits: Hit[], q: Query, today: string) {
+  const asks = hits.map((h) => roomAsk(h, q, today)), paths = [...new Set(asks.flatMap((a) => a.sizes.map((s) => s.path)))], key = paths.join();
+  const { got, retry } = useRelay<Found>(paths), some = paths.some((p) => got[p]), waiting = paths.some((p) => got[p] === undefined), [late, setLate] = useState('');
+  // 한꺼번에 많이 물은 때는 하나가 1분까지 늦어요. 다 오기를 5초만 기다리고 온 것부터 보여 줘요.
   useEffect(() => { if (!waiting || !some) return; const t = setTimeout(() => setLate(key), 5000); return () => clearTimeout(t); }, [key, waiting, some]);
-  const asking = waiting && !(some && late === key);
-  const picks = asking ? [] : pickStays(plansFor(lists, q, h.confirmed === false));
-  return {
-    now, state: asking ? 'asking' : !lists.length ? 'failed' : picks.length ? 'ok' : 'none', retry, people: q.adult + q.child, picks,
-    /** 방 크기 가운데 일부를 아직 기다리거나(waiting) 받지 못했어요(missed) */
-    part: asking || lists.length === sizes.length ? undefined : waiting ? 'waiting' : 'missed', at: lists.map((l) => l.at).sort()[0],
-  } as const;
+  return { asks, list: hits.map((h, i) => roomsOf(h, q, asks[i], got, late === key)), retry };
+}
+export function useRooms(h: Hit, q: Query, today: string) {
+  const { asks: [ask], list: [rooms], retry } = useStays([h], q, today);
+  return { ...rooms, ask, retry };
 }
 type Rooms = ReturnType<typeof useRooms>;
 
@@ -36,6 +32,8 @@ interface Props { h: Hit; q: Query; stay: Rooms; askPeople: () => void; /** 이 
 export function StaySection({ h, q, stay, askPeople, cant }: Props) {
   const { now, state, retry, people, part, at, picks } = stay, city = cityOf(h.to), box = useRef<HTMLElement>(null), [seen, see] = useState(false);
   useEffect(askKey, []);
+  const more = lastNight(h, q, stay.ask, picks), [all, setAll] = useState(''), long = more?.sizes.map((s) => s.path) ?? [], on = long.length > 0 && all === String(long);
+  const { got } = useRelay<Found>(on ? long : [], 0);
   // 숙소가 화면에 보인 것까지 세어야, 본 사람 가운데 몇이 눌렀는지 알 수 있어요.
   useEffect(() => {
     if (state !== 'ok' || !box.current) return;
@@ -61,9 +59,10 @@ export function StaySection({ h, q, stay, askPeople, cant }: Props) {
         : <>
           {h.confirmed === false && <p className="hint">출발이 아직 확정되지 않은 표라서, 무료취소 되는 방이 있는 곳만 골랐어요.</p>}
           {part && <p className="ask" role="status">{part === 'waiting' ? '방 크기를 바꿔 가며 더 찾고 있어요. 더 싼 곳이 나오면 바꿔 드릴게요.' : <>일부 방의 값을 받지 못해서, 더 싼 곳이 빠졌을 수 있어요. <button className="link" onClick={retry}>다시 찾기</button></>}</p>}
+          {more && !on && <p className="ask"><button className="link" onClick={() => { track('last_night', { city, people }); setAll(String(long)); }}>떠나는 날 새벽까지 방을 쓰면 얼마인지 보기</button></p>}
           <ul className="stays">
             {picks.map((p, i) => {
-              const doors = doorsOf(p.split, q);
+              const doors = doorsOf(p.split, q), sum = on ? nightSum(p, more!, got) : undefined;
               return (
                 <li key={p.gid}>
                   <a {...open(p.gid, p.why, doors[0])}>
@@ -73,6 +72,7 @@ export function StaySection({ h, q, stay, askPeople, cant }: Props) {
                     <span>{dots([p.where && `공항에서 ${distance(p.where.at, AIRPORT_AT[h.to])}km`, p.where?.checkIn && `입실 ${p.where.checkIn}부터`, p.free && '무료취소 되는 방 있음'])}</span>
                     {people > 2 && <span className="split">{splitLabel(p.split)}</span>}
                     <span className="sums">{staySums(now.nights, p.total, h.price, people).map((s) => <span key={s.name}>{s.name} <b>{s.sum}</b>{s.each && <small>{s.each}</small>}</span>)}</span>
+                    {on && <span className="split" role="status">{sum === 'asking' ? `${more!.nights}박 값을 묻고 있어요` : sum === undefined ? `${more!.nights}박 값은 받지 못했어요` : `${more!.nights}박이면 ${won(sum)}, ${won(Math.abs(sum - p.total))} ${sum < p.total ? '덜' : '더'} 들어요`}</span>}
                   </a>
                   {doors.length > 1 && <p className="doors">{doors.map((d) => <a key={d.adult} {...open(p.gid, p.why, d)}>{d.adult}인실 보기<Icon name="out" size={16} /></a>)}</p>}
                 </li>

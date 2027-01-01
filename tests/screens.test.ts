@@ -13,7 +13,7 @@ import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
 import { nightsOf } from '../shared/stays.ts';
 import { relax } from '../src/relax.ts';
 import { shiftDay } from '../src/daily.ts';
-import { compareRows, fits, similar, stayTime, type Cost } from '../src/compare.ts';
+import { askText, caps, compareRows, fits, replyText, similar, stayTime, type Cost } from '../src/compare.ts';
 import type { CityDeal, Deal, Query } from '../shared/types.ts';
 
 const today = '2026-12-23';
@@ -140,7 +140,7 @@ test('비교표는 총액, 현지 시각, 연차, 짐, 환불을 같은 순서�
     deal({ id: '나', price: 299000, departFrom: '2027-01-08', departTo: '2027-01-08', stayDays: 4 }),
   ], ['가', '나'], today);
   const rows = compareRows([a, b], q({ adult: 2 }), today), row = (name: string) => rows.find((r) => r.name === name);
-  assert.deepEqual(rows.map((r) => r.name), ['항공 2명', '숙소 잡을 때', '쓰는 연차', '현지에 머무는 시간', '가는 편', '오는 편', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경', '가격 확인']);
+  assert.deepEqual(rows.map((r) => r.name), ['항공 2명', '쓰는 연차', '가는 편', '오는 편', '현지에 머무는 시간', '숙소 잡을 때', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경', '가격 확인']);
   // 1인 값에 사람 수를 곱한 값은 예약 전에 확인해야 해요.
   assert.deepEqual(row('항공 2명'), { name: '항공 2명', cells: ['798,000원\n예약 전 확인', '598,000원\n예약 전 확인'], best: [false, true] });
   assert.deepEqual(row('현지에 머무는 시간')?.cells, ['25시간', '땡처리닷컴에서 확인']);
@@ -198,6 +198,19 @@ test('함께 보던 표가 마감되면, 남은 표와 떠나는 날이 가까�
   const l = search([at('남은', '2027-01-08', 'KIX', 300000), at('같은 도시', '2027-01-08', 'KIX', 100000), at('먼 날', '2027-01-15', 'FUK', 110000), at('가까운 날', '2027-01-09', 'TPE', 250000), at('더 싼 날', '2027-01-07', 'TPE', 200000), at('미확정', '2027-01-08', 'CEB', 1, { confirmed: false })], q(), today);
   const ids = (have: string[], n: number) => similar(l, l.filter((h) => have.includes(h.id)), n).map((h) => h.id);
   assert.deepEqual([ids(['남은'], 2), ids(['남은'], 1), ids([], 2)], [['더 싼 날', '먼 날'], ['더 싼 날'], ['같은 도시', '먼 날']]);
+  // 한 도시의 표끼리 견주고 있었으면, 그 도시에서 떠나는 날이 다른 표로 채워요.
+  const one = search([at('a', '2027-01-08', 'KIX', 300000), at('같은 날', '2027-01-08', 'KIX', 100000), at('다음 날', '2027-01-09', 'KIX', 200000)], q({ to: 'city:오사카' }), today);
+  assert.deepEqual(similar(one, one.filter((h) => h.id === 'a'), 2).map((h) => h.id), ['다음 날']);
+});
+test('총예산은 사람 수에 맞춰 고르고, 링크에 담긴 금액은 목록에 없어도 남긴다', () => {
+  assert.deepEqual(caps(2), [400000, 600000, 800000, 1000000, 1400000, 2000000, 3000000]);
+  assert.deepEqual([caps(1).slice(0, 2), caps(1, 250000).slice(0, 3)], [[200000, 300000], [200000, 250000, 300000]]);
+});
+test('동행에게 보내는 글에는 표마다 날짜와 모두의 값을, 답장에는 고른 표와 내 조건을 적는다', () => {
+  const day = { departFrom: '2027-01-07', departTo: '2027-01-07' }, [a, b] = byId([deal({ id: 'a', to: 'TPE', price: 280500, ...day }), deal({ id: 'b', price: 246900, ...day })], ['a', 'b'], today);
+  assert.equal(askText([a, b], [{ stay: 184300, nights: 2 }, { stay: 'asking' }], 2), '어느 일정이 좋으세요?\n타이베이 1.7(목) → 1.10(일), 항공과 숙소 2명 745,300원\n오사카 1.7(목) → 1.10(일), 항공 2명 493,800원');
+  assert.equal(askText([a], [{ flight: 300000, missing: true, stay: 184300 }], 1), '어느 일정이 좋으세요?\n타이베이 1.7(목) → 1.10(일), 항공 300,000원');
+  assert.deepEqual([replyText(a, {}), replyText(a, { leave: 1, by: '21:00' })], ['타이베이 1.7(목) → 1.10(일) 일정이 좋아요', '타이베이 1.7(목) → 1.10(일) 일정이 좋아요\n제 조건: 연차 1일까지, 밤 9시까지 도착']);
 });
 test('현지에 머무는 시간은 내린 때부터 떠날 때까지 세고, 시각을 모르거나 날을 고르는 표는 비운다', () => {
   const at = (o: Partial<Deal>) => stayTime(byId([deal({ id: 'x', departFrom: '2027-01-07', departTo: '2027-01-07', ...o })], ['x'], today)[0]);

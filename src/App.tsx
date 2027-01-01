@@ -1,49 +1,51 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Hit, Overview, Query, RegularFare } from '../shared/types.ts';
 import { todayKST } from '../shared/dates.ts';
+import { weekendOf } from '../shared/leave.ts';
 import { cityOf, toLabel } from '../shared/places.ts';
 import { toParams } from '../shared/query.ts';
-import { byCity } from '../shared/search.ts';
-import { useApi } from './api.ts';
-import { firstBudget, priceRange } from './budget.ts';
-import { MAX_COMPARE } from './compare.ts';
+import type { QuickAsk } from '../shared/quick.ts';
+import { find, useApi } from './api.ts';
+import { pool, priceRange, startBudget } from './budget.ts';
 import { Compare, Tray } from './Compare.tsx';
-import { NO_FILTER } from './filter.ts';
+import { applyFilter, NO_FILTER } from './filter.ts';
+import { listOf } from './list.ts';
 import { useStack } from './nav.ts';
 import { Home, SearchForm, type Field } from './Home.tsx';
 import { Results } from './Results.tsx';
 import { Detail, type DetailView } from './Detail.tsx';
-import { condOf, loadConds, saveMe, seeCond, toggleCond, togglePick, type Cond, type Me } from './kept.ts';
-import { Picks, PicksLink, Shared } from './Picks.tsx';
+import { condOf, glance, loadConds, loadPicks, saveMe, toggleCond, togglePick, type Cond, type Kept, type Me } from './kept.ts';
+import { Picks, PicksLink, PicksPill, Shared, useNews } from './Picks.tsx';
 import { Tools } from './Row.tsx';
 import { Calendar, Filters, FilterSheet, OriginSheet, PassengerSheet, PlaceSheet, RegionSheet, Sheet } from './Sheets.tsx';
 import { Icon } from './Sticker.tsx';
 import { SendSheet, ShareApp } from './Share.tsx';
 import { entering, onSend, track, type Message } from './toss.ts';
-import { compareUrl, dealUrl, fromUrl, newResults, plainQuery, toUrl, type ResultsView, type Sort } from './view.ts';
+import { compareFrom, compareUrl, dealUrl, FIRST, fromUrl, MAX_COMPARE, newResults, openedAs, plainQuery, toUrl, type CompareView, type ResultsView, type Sort } from './view.ts';
 
 type SheetView = { name: Field | 'edit' | 'filter' | 'share' | 'guests' } | { name: 'region'; region: string } | ({ name: 'send' } & Message);
-type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | { name: 'compare'; ids: string[]; q: Query };
+type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | CompareView;
 const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', guests: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기', send: '공유' };
 const isSheet = (v: PageView | SheetView): v is SheetView => v.name in TITLES;
 /** 토스가 위쪽 막대를 그려 주지 않는 곳. 미리보기와 웹사이트에서는 직접 그려요. */
 const OUTSIDE = import.meta.env.MODE === 'preview' || import.meta.env.MODE === 'web';
 /** 첫 화면의 제목. 웹사이트는 검색에 나올 긴 제목이에요. */
 const TITLE = document.title;
-/** 주소에 담긴 화면. 표 비교, 표 하나, 검색 결과, 아니면 첫 화면이에요. */
-function opened(): PageView {
-  const today = todayKST(), p = new URLSearchParams(location.search), list = fromUrl(p, today), id = p.get('deal'), ids = p.getAll('compare').slice(0, MAX_COMPARE);
-  entering(ids.length || id || list ? 'link' : 'home');
-  if (ids.length) return { name: 'compare', ids, q: list?.q ?? plainQuery(today) };
+/** 주소에 담긴 화면. 표 비교, 표 하나, 검색 결과, 토스의 주요 기능, 아니면 첫 화면이에요. */
+function opened(me?: Me): PageView {
+  const today = todayKST(), p = new URLSearchParams(location.search), list = fromUrl(p, today), id = p.get('deal'), compare = compareFrom(p, today);
+  const feature = openedAs(p.get('open'), { ...plainQuery(today), ...me?.q }, me?.budget);
+  entering(compare?.ask ? 'ask' : compare?.pick ? 'reply' : compare || id || list ? 'link' : p.get('open') ? 'feature' : 'home');
+  if (compare) return compare;
   if (id) return { name: 'shared', id, list: list ?? newResults(plainQuery(today)) };
-  return list ?? { name: 'home' };
+  return list ?? (feature === 'picks' ? { name: 'picks' } : feature) ?? { name: 'home' };
 }
 const WIDE = '(min-width: 1024px)';
 const useWide = () => useSyncExternalStore((say) => { const m = matchMedia(WIDE); m.addEventListener('change', say); return () => m.removeEventListener('change', say); }, () => matchMedia(WIDE).matches);
 
-export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me; picks: Hit[]; conds: Cond[]; last?: string }) {
+export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me; picks: Kept[]; conds: Cond[]; last?: string }) {
   const today = todayKST(), wide = useWide();
-  const { page: top, sheets, depth, canPop, push, pop, patchPage, patchAll } = useStack<PageView | SheetView>(opened, isSheet);
+  const { page: top, sheets, depth, canPop, push, pop, patchPage, patchAll } = useStack<PageView | SheetView>(() => opened(me), isSheet);
   const page = top as PageView, list = page.name === 'results' ? page : page.name === 'shared' ? page.list : undefined;
   useEffect(() => onSend((m) => push({ name: 'send', ...m })), [push]);
   const [q, setQ] = useState<Query>(() => list?.q ?? (page.name === 'compare' ? page.q : { ...plainQuery(today), ...me?.q }));
@@ -70,27 +72,52 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   };
 
   const [shelf, setShelf] = useState<Sort>('save');
-  const [picks, setPicks] = useState(keptPicks), [conds, setConds] = useState(keptConds), [chosen, setChosen] = useState<Hit[]>([]);
+  const [picks, setPicks] = useState(keptPicks), [conds, setConds] = useState(keptConds), [chosen, setChosen] = useState<Hit[]>([]), [total, setTotal] = useState(false);
   const tools = useMemo(() => ({
-    saved: picks, chosen,
+    saved: picks, chosen, total, setTotal,
     save: (h: Hit) => { track('save', { source: h.source }); togglePick(h, today).then(setPicks); },
     choose: (h: Hit) => setChosen((l) => (l.some((x) => x.id === h.id) ? l.filter((x) => x.id !== h.id) : [...l, h].slice(0, MAX_COMPARE))),
-  }), [picks, chosen, today]);
+  }), [picks, chosen, total, today]);
   const saved = picks.length + conds.length;
   const kept = (v: ResultsView) => !!condOf(conds, v, today);
-  const keep = (v: ResultsView) => { track('save_condition', { budget: v.filter.maxPrice, to: v.q.to }); toggleCond(v, today).then(setConds); };
+  const keep = async (v: ResultsView) => {
+    if (kept(v)) return setConds(await toggleCond(v, today));
+    track('save_condition', { budget: v.filter.maxPrice, from: v.q.from, to: v.q.to, people: v.q.adult + v.q.child, leave: v.q.leave });
+    // 지금 보이는 표를 함께 남겨야, 다음에 왔을 때 무엇이 달라졌는지 알 수 있어요.
+    const was = await find(v.q).then((hits) => glance(applyFilter(hits, { ...v.filter, maxPrice: 0 })), () => []);
+    setConds(await toggleCond(v, today, was));
+  };
 
   // 조건을 바꾸는 동안에는 앞에서 본 결과를 흐리게 남겨 두어서 화면이 깜빡이지 않아요.
   const overview = useApi('overview', { ...q, to: '' }), before = useRef<Overview>();
   if (overview.data) before.current = overview.data;
   const info = overview.failed ? undefined : overview.data ?? before.current;
-  const cities = useMemo(() => byCity(info?.hits ?? []), [info]), range = priceRange(cities, picked);
-  const budget = picked ?? firstBudget(cities), regular = info?.regular ?? [];
+  const range = priceRange(info ? pool(info) : [], picked), budget = picked ?? (info ? startBudget(info) : 0), regular = info?.regular ?? [];
+  const news = useNews(picks, conds, today, !!info);
 
   // 결과 화면의 조건과 예산은 첫 화면으로 돌아가도 이어져요. 도착지만 검색 칸에서 고른 대로 둬요.
   const asked = page.name === 'results' ? String(toParams(page.q)) : '', cap = page.name === 'results' ? page.filter.maxPrice / 10000 : 0;
-  useEffect(() => { if (page.name === 'results') setQ(page.q); else if (page.name === 'home') setQ((o) => ({ ...o, to: aim.current })); }, [asked, page.name]);
+  /** 바로 가기를 누르기 전 첫 화면의 기간과 연차, 예산. '이번 주말'을 보고 돌아와도 첫 화면은 그대로예요. */
+  const held = useRef<{ q: Pick<Query, 'dateMode' | 'start' | 'end' | 'leave'>; picked?: number }>(), told = useRef(false);
+  useEffect(() => {
+    if (page.name === 'results') setQ(page.q);
+    if (page.name === 'picks') told.current = true;
+    if (page.name !== 'home') return;
+    const back = held.current;
+    held.current = undefined;
+    setQ((o) => ({ ...o, ...back?.q, to: aim.current }));
+    if (back) setPicked(back.picked);
+    // 저장 화면에서 달라진 것을 봤으면, 그때 본 값부터 다시 세요.
+    if (told.current) Promise.all([loadPicks(today), loadConds(today)]).then(([p, c]) => { setPicks(p); setConds(c); });
+    told.current = false;
+  }, [asked, page.name]);
   useEffect(() => { if (cap && cap !== budget) setPicked(cap); }, [cap]);
+  const quick = (a: QuickAsk) => {
+    const { dateMode, start, end, leave } = q;
+    held.current = { q: { dateMode, start, end, leave }, picked };
+    track('quick', { name: a.name });
+    go(newResults(a.q, a.max), 'quick');
+  };
 
   const locked = sheets.length > 0;
   useLayoutEffect(() => {
@@ -103,7 +130,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
     const about = page.name === 'results' ? `${toLabel(page.q.to)} 항공권` : page.name === 'detail' ? `${cityOf(page.hit.to)} 항공권` : { home: '', picks: '저장', shared: '항공권', compare: '표 비교' }[page.name];
     document.title = about ? `${about} | 막판항공권` : TITLE;
     // 공유받은 표는 받은 주소를 그대로 둬요. 주소를 바꿀 수 없는 곳에서 열려도 화면은 그대로 움직여요.
-    const url = page.name === 'results' ? toUrl(page) : page.name === 'detail' ? dealUrl(page.hit, page.q, page.cap) : page.name === 'compare' ? compareUrl(page.ids, page.q) : page.name === 'shared' ? undefined : location.pathname;
+    const url = page.name === 'results' ? toUrl(page) : page.name === 'detail' ? dealUrl(page.hit, page.q, page.cap) : page.name === 'compare' ? compareUrl(page) : page.name === 'shared' ? undefined : location.pathname;
     try { if (url) history.replaceState(history.state, '', url); } catch { /* 주소는 그대로 둬요 */ }
   }, [page, sheets.length]);
   // 화면이 바뀌면 화면 읽기 프로그램이 새 화면의 처음부터 읽어요.
@@ -118,7 +145,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   const detail = (view: Omit<DetailView, 'name'>, beside?: boolean) => (
     <Detail key={view.hit.id} view={view} today={today} show={show(view.q, view.cap)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} beside={beside} askPeople={() => push({ name: 'guests' })} />
   );
-  const compare = (l: Hit[], query: Query) => { track('compare', { count: l.length }); push({ name: 'compare', ids: l.map((h) => h.id), q: query }); };
+  const compare = (l: Hit[], query: Query, max = 0) => { track('compare', { count: l.length }); push({ name: 'compare', ids: l.map((h) => h.id), q: query, ...(max && { max }) }); };
   const form = { q, patch, open: (name: Field) => push({ name }) };
 
   return (
@@ -128,16 +155,16 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
           <div>
             {canPop && <button onClick={() => pop()} aria-label="뒤로"><Icon name="back" size={24} /></button>}
             <b>막판항공권</b>
-            {page.name !== 'picks' && page.name !== 'home' && saved > 0 && <PicksLink picks={picks} saved={saved} open={() => push({ name: 'picks' })} />}
+            {page.name !== 'picks' && page.name !== 'home' && saved > 0 && <PicksLink news={news} saved={saved} open={() => push({ name: 'picks' })} />}
           </div>
         </header>
       )}
       {page.name === 'home' && (
-        <Home {...form} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} cities={cities} budget={budget} range={range} setBudget={setBudget}
-          shelf={shelf} setShelf={setShelf} last={last} run={(p, sort, view) => go({ ...newResults({ ...q, ...p }, budget * 10000, sort), ...view }, 'home')}
+        <Home {...form} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} budget={budget} range={range} setBudget={setBudget}
+          shelf={shelf} setShelf={setShelf} last={last} run={(p, sort, view) => go({ ...newResults({ ...q, ...p }, budget * 10000, sort), ...view }, 'home')} quick={quick}
           // 예산을 직접 고른 손님이 찾을 때만 예산을 걸어요. 처음에 놓인 예산은 손님이 정한 값이 아니에요.
-          search={() => go(newResults(q, picked ? picked * 10000 : 0), 'search_form')} show={show(q, budget * 10000)} today={today}
-          picks={picks} conds={conds.length} openPicks={() => push({ name: 'picks' })} openShare={() => push({ name: 'share' })} />
+          search={() => go(newResults(q, picked ? picked * 10000 : 0), 'search_form')} show={show(q, budget * 10000)} today={today} kept={kept} keep={keep} openShare={() => push({ name: 'share' })}
+          news={saved > 0 && <PicksPill news={news} picks={picks.length} conds={conds.length} open={() => push({ name: 'picks' })} />} />
       )}
       {page.name === 'results' && (
         <div className={wide ? 'panes' : undefined}>
@@ -148,24 +175,22 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
             </aside>
           )}
           <Results view={page} today={today} wide={wide} change={patchPage} edit={() => push({ name: 'edit' })} openFilter={() => push({ name: 'filter' })}
-            show={(hit, l) => (wide ? patchPage({ peek: hit }) : show(page.q, page.filter.maxPrice)(hit, l))} compare={(l) => compare(l, page.q)}
-            drill={(city) => push({ ...page, q: { ...page.q, to: `city:${city}` }, shown: newResults(page.q).shown, tab: undefined, over: undefined, moved: undefined, peek: undefined })}
+            show={(hit, l) => (wide ? patchPage({ peek: hit.id }) : show(page.q, page.filter.maxPrice)(hit, l))} compare={(l) => compare(l, page.q, page.filter.maxPrice)}
+            drill={(city, more) => push({ ...page, q: { ...page.q, to: `city:${city}` }, shown: FIRST, over: undefined, moved: undefined, peek: undefined, ...more })}
             kept={kept(page)} keep={() => keep(page)} />
-          {wide && (
-            <aside className="pane" aria-label="고른 표">
-              {page.peek ? detail({ hit: page.peek, q: page.q, cap: page.filter.maxPrice, regular }, true) : <p className="hint">도시를 고르면 가장 먼저 볼 표가 여기에 펼쳐져요</p>}
-            </aside>
-          )}
+          {wide && <Beside view={page} detail={(view) => detail(view, true)} />}
         </div>
       )}
       {page.name === 'detail' && detail(page)}
-      {page.name === 'shared' && <Shared id={page.id} list={page.list} view={(hit) => detail({ hit, q: page.list.q, cap: page.list.filter.maxPrice, regular })} show={(h) => show(page.list.q, page.list.filter.maxPrice)(h)} open={(v) => go(v, 'sold_out')} home={() => push({ name: 'home' })} />}
-      {page.name === 'compare' && <Compare ids={page.ids} q={page.q} given={chosen} today={today} show={(h) => show(page.q, 0)(h)} home={() => go(newResults(page.q), 'sold_out')} />}
+      {page.name === 'shared' && <Shared id={page.id} list={page.list} view={(hit) => detail({ hit, q: page.list.q, cap: page.list.filter.maxPrice, regular })} show={(h) => show(page.list.q, page.list.filter.maxPrice)(h)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} home={() => push({ name: 'home' })} />}
+      {page.name === 'compare' && <Compare view={page} given={chosen} today={today} change={(p) => patchPage(p)} askPeople={() => push({ name: 'guests' })} show={(h) => show(page.q, page.max ?? 0)(h)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} />}
       {page.name === 'picks' && (
-        <Picks picks={picks} conds={conds} show={(h) => show(q, 0)(h)} drop={tools.save} more={(h) => go(newResults({ ...q, from: q.from || h.from, to: `city:${cityOf(h.to)}` }), 'saved')}
-          openCond={(c) => { go({ ...c.view, sort: 'new', grouped: false }, 'saved'); seeCond(c).then(() => loadConds(today)).then(setConds); }} dropCond={(c) => keep(c.view)} />
+        <Picks picks={picks} conds={conds} news={news} today={today} people={q.adult + q.child} show={(h) => show(q, 0)(h)} drop={tools.save}
+          more={(h, late) => go(newResults({ ...q, trip: h.trip, from: q.from || h.from, to: `city:${cityOf(h.to)}`, ...(late && { dateMode: 'within', ...weekendOf(today) }) }), 'saved')}
+          openCond={(c) => go({ ...c.view, sort: 'new', grouped: false }, 'saved')} dropCond={(c) => toggleCond(c.url, today).then(setConds)}
+          weekend={() => go(newResults({ ...q, to: '', dateMode: 'within', ...weekendOf(today) }), 'saved')} />
       )}
-      {!locked && (page.name === 'home' || page.name === 'results' || page.name === 'picks') && <Tray open={() => compare(chosen, page.name === 'results' ? page.q : q)} />}
+      {!locked && (page.name === 'home' || page.name === 'results' || page.name === 'picks') && <Tray open={() => (page.name === 'results' ? compare(chosen, page.q, page.filter.maxPrice) : compare(chosen, q))} />}
 
       {sheets.map((v) => isSheet(v) && (
         <Sheet key={v.name} title={v.name === 'region' ? v.region : TITLES[v.name]} close={() => pop()} exit={v.name === 'region' ? () => pop(2) : undefined}>
@@ -182,6 +207,18 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
         </Sheet>
       ))}
     </Tools.Provider>
+  );
+}
+
+/** 넓은 화면에서 목록 옆에 펼친 표. 목록과 같은 셈(listOf)으로 골라서, 목록에서 빠진 표가 옆에 남지 않아요. 새 목록을 기다리는 동안은 보던 표를 흐리게 두고 단추를 잠가요. */
+function Beside({ view, detail }: { view: ResultsView; detail: (v: Omit<DetailView, 'name'>) => ReactNode }) {
+  const { data } = useApi('search', view.q), before = useRef<Omit<DetailView, 'name'>>();
+  const list = useMemo(() => data && listOf(view, data.hits), [view, data]);
+  if (data) before.current = list?.lead && { hit: list.lead, q: view.q, cap: view.filter.maxPrice, regular: data.regular };
+  return (
+    <aside className="pane" aria-label="고른 표" aria-busy={!data} {...(!data && { inert: '' })}>
+      {before.current ? detail(before.current) : <p className="hint">{!list ? '항공권을 찾고 있어요…' : list.cities?.length || list.far.length ? '도시를 고르면 가장 먼저 볼 표가 여기에 펼쳐져요' : '이 조건에 맞는 표가 없어요'}</p>}
+    </aside>
   );
 }
 

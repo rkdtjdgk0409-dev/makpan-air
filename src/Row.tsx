@@ -4,7 +4,7 @@ import { cityOf, isKorea } from '../shared/places.ts';
 import { short } from '../shared/dates.ts';
 import { tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { checked, dawnNote, keyFacts, md, pickDay, UNSURE, UNTIMED, whenLines, won } from './format.ts';
+import { checked, dawnNote, days, keyFacts, md, pickDay, UNSURE, UNTIMED, whenLines, won } from './format.ts';
 import { change } from './kept.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 import { MAX_COMPARE } from './view.ts';
@@ -31,11 +31,6 @@ export function CompareButton({ h, label }: { h: Hit; label?: boolean }) {
 /** 한 항목이 두 줄로 갈라지지 않게 붙여요. */
 export const dots = (l: (string | false | undefined)[], by = ' · ') => l.flatMap((t) => (t ? t.replaceAll(' ', '\u00a0') : [])).join(by);
 
-/** '1.6(수) → 1.10(일)'. 날짜를 고르는 표는 파는 기간과 일수예요. */
-export function days(h: Hit, exact = false) {
-  if (!exact && pickDay(h)) return `${short(h.depart)} ~ ${short(h.departTo)} 출발${h.stayDays ? `, ${h.stayDays}일` : ''}`;
-  return h.ret ? `${short(h.depart)} → ${short(h.ret)}` : `${short(h.depart)} 출발`;
-}
 const span = (l: Hit['out'], name: string) => l?.dep && `${name} ${l.dep}${l.arr ? ` → ${l.arr}` : ''}`;
 
 /** 서울에서 떠나면 국제선은 인천, 국내선은 김포가 보통이라 아닐 때만 적어요. */

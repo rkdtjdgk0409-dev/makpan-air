@@ -5,9 +5,9 @@ import { byCity, isBulk } from '../shared/search.ts';
 import { useApi, useMany } from './api.ts';
 import { sureFirst } from './budget.ts';
 import { applyFilter, conditions } from './filter.ts';
-import { condLine, man, won } from './format.ts';
+import { condLine, days, man, won } from './format.ts';
 import { change, glance, mergeNews, newsLine, newsOf, newsText, pickNews, seeConds, seePicks, type Cond, type Kept, type News } from './kept.ts';
-import { CityRow, days, DealRow, Failed } from './Row.tsx';
+import { CityRow, DealRow, Failed } from './Row.tsx';
 import { Icon, Sticker } from './Sticker.tsx';
 import type { ResultsView } from './view.ts';
 
@@ -106,7 +106,8 @@ export const Wait = ({ on, keep }: { on: boolean; keep: () => void }) => <>
   {on && <p className="hint" role="status">다음에 열면 새로 나온 표와 값이 내린 표를 첫 화면에서 알려 드려요.</p>}
 </>;
 
-interface Lost { list: ResultsView; show: (h: Hit) => void; open: (v: ResultsView) => void; kept: (v: ResultsView) => boolean; keep: (v: ResultsView) => void }
+/** 마감된 표 대신 볼 것을 찾는 데 필요한 것 */
+export interface Lost { list: ResultsView; show: (h: Hit) => void; open: (v: ResultsView) => void; kept: (v: ResultsView) => boolean; keep: (v: ResultsView) => void }
 /** 공유받은 링크로 열린 표. 그사이 마감됐으면 같은 조건으로 지금 살 수 있는 표를 보여 줘요. */
 export function Shared({ id, view, home, ...lost }: Lost & { id: string; view: (h: Hit) => ReactNode; home: () => void }) {
   const { data, failed, retry } = useApi('deals', [id]), gone = data && !data.length, known = !!lost.list.q.to;

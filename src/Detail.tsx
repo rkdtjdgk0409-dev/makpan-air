@@ -8,7 +8,7 @@ import { SOURCES } from '../shared/sources.ts';
 import { compareRows } from './compare.ts';
 import { again, cantSeat, checked, guide, keyFacts, passengerLabel, pickDay, shareText, won } from './format.ts';
 import { Links } from './Links.tsx';
-import { Instead } from './Picks.tsx';
+import { Instead, type Lost } from './Picks.tsx';
 import { RecheckStrip, useRecheck } from './Recheck.tsx';
 import { CompareButton, dots, FEES, SaveButton, Tools } from './Row.tsx';
 import { StaySection, useRooms } from './Stays.tsx';
@@ -45,7 +45,7 @@ function Band({ h, today }: { h: Hit; today: string }) {
 }
 
 /** 판매처에 다녀오면 화면 안에 나오는 카드. 예약했으면 숙소로, 표가 없었으면 비슷한 표로 이어 줘요. */
-function Back({ seller, stay, close, list, show, open, id }: { seller: string; stay: boolean; close: () => void; list: ResultsView; id: string; show: (h: Hit) => void; open: (v: ResultsView) => void }) {
+function Back({ seller, stay, close, id, ...lost }: Lost & { seller: string; stay: boolean; close: () => void; id: string }) {
   const [said, say] = useState<'booked' | 'gone'>();
   const tell = (what: 'booked' | 'gone') => { track('after_seller', { answer: what }); say(what); };
   return (
@@ -60,7 +60,7 @@ function Back({ seller, stay, close, list, show, open, id }: { seller: string; s
         <div>{stay && <button className="btn sub" onClick={() => { document.getElementById('stays')?.scrollIntoView(); }}>숙소 보기</button>}<button className="btn sub" onClick={close}>닫기</button></div>
       </> : <>
         <h2>금방 마감됐나 봐요</h2>
-        <Instead list={list} except={id} show={show} open={open} />
+        <Instead {...lost} except={id} />
         <button className="link" onClick={close}>닫기</button>
       </>}
     </section>
@@ -138,7 +138,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
       )}
       <RecheckStrip h={listed} q={q} r={party} cap={cap} ask={ask} retry={retry} others={() => open(list)} />
       {cant && <p className="asked news" role="status">{cant}</p>}
-      {back && <Back seller={src.name} stay={stay.picks.length > 0} close={() => setBack(false)} list={list} id={hit.id} show={show} open={open} />}
+      {back && <Back seller={src.name} stay={stay.picks.length > 0} close={() => setBack(false)} list={list} id={hit.id} show={show} open={open} kept={kept} keep={keep} />}
       {saved.some((s) => s.id === hit.id) && !kept(list) && (
         <p className="asked news">{city} 조건도 저장해 두면 다음에 열 때 새로 나온 표와 내린 표를 알려 드려요. <button className="link" onClick={() => keep(list)}>조건 저장</button></p>
       )}
