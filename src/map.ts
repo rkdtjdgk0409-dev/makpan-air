@@ -56,13 +56,15 @@ function push(a: Dot, b: Dot, gap: number, share = 1) {
   a.x += d < .1 ? -by : dx / d * by;
   a.y += d < .1 ? 0 : dy / d * by;
 }
-/** 자리마다 핀을 꽂아요. 겹치는 머리는 서로 반대쪽으로 비키고, 명소의 점을 가리거나 walls에 닿는 머리도 비켜요. */
-function plant(spots: XY[], dots: Mark[], walls: Box[]): Pin[] {
+/** 자리마다 핀을 꽂아요. 겹치는 머리는 서로 반대쪽으로 비키고, 명소의 점을 가리거나 walls에 닿는 머리도 비켜요. 꽂힌 자리가 보이면 머리도 화면 안에 둬요. */
+function plant(spots: XY[], dots: Mark[], walls: Box[], [l, t, r, b]: Box): Pin[] {
   const pins = spots.map((spot): Pin => ({ x: spot[0], y: spot[1] - STEM, spot }));
   for (let n = 0; n < 40; n++) for (const [i, a] of pins.entries()) {
     for (const b of pins.slice(i + 1)) { push(a, b, APART, .5); push(b, a, APART); }
     for (const dot of dots) push(a, dot, HEAD + dot.r + 1);
     for (const [left, top, right, bottom] of walls) push(a, { x: clamp(a.x, left, right), y: clamp(a.y, top, bottom) }, HEAD);
+    const [x, y] = a.spot;
+    if (x > l && x < r && y > t && y < b) { a.x = clamp(a.x, l + HEAD + 2, r - HEAD - 2); a.y = clamp(a.y, t + HEAD + 2, b - HEAD - 2); }
   }
   return pins;
 }
@@ -84,7 +86,7 @@ export function arrange(put: (at: Spot) => XY, hotels: Spot[], airport: Place, s
       return { place, x, y, r: 8, box: boxAt(place, x, y, [x > cx ? -1 : 1, 0], 12), turn: Math.atan2(at[1] - y, at[0] - x) * 180 / Math.PI };
     });
   };
-  const options = places.map(tries), dots = options.map(([m]) => m).filter((m) => m.turn === undefined), walls = aim ? [] : [buttons(screen)], pins = plant(hotels.map(put), dots, walls), marks: Mark[] = [];
+  const options = places.map(tries), dots = options.map(([m]) => m).filter((m) => m.turn === undefined), walls = aim ? [] : [buttons(screen)], pins = plant(hotels.map(put), dots, walls, screen), marks: Mark[] = [];
   const taken: Box[] = [...walls, ...pins.flatMap((p) => [around([p.x, p.y], HEAD), around(p.spot, 3)]), ...dots.map((m) => around([m.x, m.y], m.r))];
   const inner: Box = [screen[0] + 2, screen[1] + 2, screen[2] - 2, screen[3] - 2];
   // 옮길 수 있는 폭이 좁은 가장자리부터 놓아요.

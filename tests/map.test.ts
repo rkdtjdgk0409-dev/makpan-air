@@ -100,20 +100,24 @@ test('자리를 아는 숙소가 한 곳뿐이면 동네가 보일 만큼만 다
   assert.equal(z, 15);
   assert.ok(pin.x > 100 && pin.x < 250 && pin.y > 100 && pin.spot[1] < 200, `${pin.x} ${pin.y}`);
 });
-test('구글 지도의 첫 화면에서는 핀과 점, 이름이 확대 단추에 가리지 않는다', () => {
+test('구글 지도의 첫 화면에서는 핀과 점, 이름이 확대 단추에 가리지 않고, 핀이 화면 끝에서 잘리지 않는다', () => {
   const cases: [name: string, l: Spot[], port: Place, seen: Place[]][] = [
     ['오사카', osaka, far('KIX'), []],
     ['방콕', [[13.7613, 100.4966], [13.721308, 100.733233], [13.7214, 100.7397]], airportOf('BKK'), []],
     ['괌', [[13.507316, 144.803935], [13.5154797, 144.8078054], [13.4897, 144.7665]], airportOf('GUM'), []],
     ...[hotels, near, market].map((l, i): typeof cases[0] => [`다낭 ${i}`, l, airport, sights]),
-    // 오른쪽 아래에 한두 곳이 모여 있을 때
-    ...[.002, .005, .01, .014, .02, .03, .045].flatMap((x) => [.002, .006, .012, .02, .04].map((y): typeof cases[0] => [`${x} ${y}`, [[34.7, 135.5], [34.7 - y, 135.5 + x], [34.7001 - y, 135.5 + x]], far('KIX'), []])),
+    // 구석에 두 곳이 붙어 있을 때
+    ...[.002, .005, .01, .014, .02, .03, .045].flatMap((x) => [.002, .006, .012, .02, .04].flatMap((y): typeof cases => [
+      [`오른쪽 아래 ${x} ${y}`, [[34.7, 135.5], [34.7 - y, 135.5 + x], [34.7001 - y, 135.5 + x]], far('KIX'), []],
+      [`왼쪽 아래 ${x} ${y}`, [[34.7 - y, 135.5], [34.7 - y, 135.5003], [34.7, 135.5 + x]], far('KIX'), []],
+    ])),
   ];
   for (const w of [280, 320, 335, 350, 360, 440]) for (const [name, l, port, seen] of cases) {
     // 구글이 확대 단추를 놓는 자리. 실제 지도에서 잰 값이에요.
     const h = Math.round(Math.min(Math.max(w * .86, 300), 360)), [left, top, right, bottom] = [w - 50, h - 105, w - 10, h - 24], { pins, marks } = google(l, w, h, undefined, 0, port, seen);
     const clear = (x: number, y: number, r: number) => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)) >= r;
-    for (const [i, p] of pins.entries()) assert.ok(clear(p.x, p.y, 14) && clear(...p.spot, 3), `${name} ${w} ${i + 1}번 ${p.x} ${p.y} ${p.spot}`);
+    for (const [i, p] of pins.entries()) assert.ok(clear(p.x, p.y, 14) && clear(...p.spot, 3) && p.x >= 14 && p.y >= 14 && p.x <= w - 14 && p.y <= h - 14, `${name} ${w} ${i + 1}번 ${p.x} ${p.y} ${p.spot}`);
+    for (const [i, a] of pins.entries()) for (const b of pins.slice(i + 1)) assert.ok(apart(a, b) >= 29, `${name} ${w} ${apart(a, b)}`);
     for (const { place, x, y, r, box } of marks.filter((m) => !m.place.far)) assert.ok(clear(x, y, r) && !crosses(box, [left, top, right, bottom]), `${name} ${w} ${place.name} ${x} ${y} ${box}`);
   }
 });
