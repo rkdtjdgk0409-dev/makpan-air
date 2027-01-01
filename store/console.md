@@ -46,7 +46,7 @@
 
 ## 주요 기능
 
-토스 검색에서 앱 이름 아래에 나오는 바로 가기예요. [세 개까지](https://developers-apps-in-toss.toss.im/guide/operation/function) 넣을 수 있고, 주소가 열리지 않으면 반려되니 이 버전이 출시된 뒤에 등록해요.
+토스의 앱 상세 화면에서 원하는 기능으로 바로 들어가는 단추예요. [세 개까지](https://developers-apps-in-toss.toss.im/guide/operation/function) 넣을 수 있고, 검수에 영업일 1~2일이 걸려요. 주소가 열리지 않으면 반려될 수 있으니 이 버전이 출시된 뒤에 등록해요.
 
 | 이름 | 영문 | 주소 | 열리는 화면 |
 | --- | --- | --- | --- |
