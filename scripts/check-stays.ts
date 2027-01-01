@@ -1,5 +1,6 @@
-// 올린 숙소 창구가 정말 숙소를 받아 오는지 봐요: node scripts/check-stays.ts 창구주소. 창구를 올린 바로 뒤에 돌아요(.github/workflows/stays.yml).
+// 올린 창구가 정말 숙소와 항공권을 받아 오는지 봐요: node scripts/check-stays.ts 창구주소. 창구를 올린 바로 뒤에 돌아요(.github/workflows/stays.yml).
 import { addDays, todayKST } from '../shared/dates.ts';
+import type { PartyFares } from '../shared/party.ts';
 import { askSizes, pickStays, plansFor, stayPath, type Found, type Where } from '../shared/stays.ts';
 import { splitLabel } from '../src/format.ts';
 
@@ -15,6 +16,12 @@ async function ask<T>(path: string) {
   }
 }
 let bad = 0;
+// 여럿이 탈 때의 합계를 다시 묻는 길. 두 판매처가 Cloudflare에서 온 물음에도 답해야 해요.
+for (const source of ['myrealtrip', 'kiwi']) {
+  const path = `/fly/${source}/PUS/KIX/${from}/${to}/2`, fares = await ask<PartyFares>(path), low = fares?.data.trips[0];
+  if (!low || fares.cors !== '*') bad++;
+  console.log(`${path} 항공권 ${fares?.data.trips.length ?? 0}개, ${fares?.sec.toFixed(1)}초, 가장 싼 것은 둘에 ${low?.price}원(${low?.airline} ${low?.key})`);
+}
 for (const [code, adult] of [['KIX', 5], ['DAD', 2], ['BKK', 2], ['CJU', 4]] as const) {
   const party = { adult, child: 0 }, lists = [];
   for (const { size, guests } of askSizes(party)) {

@@ -180,7 +180,7 @@ export function Flags({ q, patch, leave }: Pick<FormProps, 'q' | 'patch'> & { le
           <div>{([undefined, 0, 1, 2, 3] as const).map((n) => <button key={n ?? 'any'} className="chip" aria-pressed={q.leave === n} onClick={() => patch({ leave: n })}>{n === undefined ? '상관없어요' : n ? `${n}일` : '안 써요'}</button>)}</div>
         </div>
         <div className="leave" role="group" aria-labelledby="by">
-          <b id="by">돌아오는 날 집에 도착</b>
+          <b id="by">돌아오는 날 도착 시각</b>
           <div><button className="chip" aria-pressed={!q.by} onClick={() => patch({ by: undefined })}>상관없어요</button>{BY.map(([t, name]) => <button key={t} className="chip" aria-pressed={q.by === t} onClick={() => patch({ by: t })}>{name}까지</button>)}</div>
         </div>
         {(q.leave !== undefined || q.by) && <p className="hint">{q.leave !== undefined && '연차는 밤 9시 뒤에 떠나거나 새벽 6시 전에 돌아오는 날을 빼고 세요. '}비행 시각을 알려 주지 않는 표는 따질 수 없어서 따로 모아 둬요.</p>}

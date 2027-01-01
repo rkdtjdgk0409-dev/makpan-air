@@ -107,7 +107,7 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
               <select className="chip" name="mine" aria-label="내가 쓸 수 있는 연차" value={mine.leave ?? ''} onChange={(e) => setMine({ ...mine, leave: e.target.value ? +e.target.value : undefined })}>
                 <option value="">내 연차 상관없이</option>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{leaveLabel(n)}</option>)}
               </select>
-              <select className="chip" name="home" aria-label="내가 집에 도착해야 하는 시각" value={mine.by ?? ''} onChange={(e) => setMine({ ...mine, by: e.target.value || undefined })}>
+              <select className="chip" name="home" aria-label="내가 돌아와야 하는 시각" value={mine.by ?? ''} onChange={(e) => setMine({ ...mine, by: e.target.value || undefined })}>
                 <option value="">도착 시각 상관없이</option>{BY.map(([t]) => <option key={t} value={t}>{byLabel(t)}</option>)}
               </select>
             </> : <>

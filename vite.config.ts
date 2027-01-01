@@ -22,12 +22,12 @@ const website: Plugin = {
     .replace(', maximum-scale=1, user-scalable=no', '')
     .replace('<div id="root"></div>', `<div id="root">${FIRST_HTML}</div>`)
     .replace(/<title>.*<\/title>/, `<title>땡처리 항공권 가격 비교 | 막판항공권</title>
-    <meta name="description" content="여러 여행사의 땡처리 항공권을 모아 같은 날짜의 일반 항공권과 가격을 비교해요. 예산을 정하면 다녀올 수 있는 도시와 1인 왕복 최저가가 나와요." />
+    <meta name="description" content="여러 여행사의 땡처리 항공권과 일반 항공권을 한곳에서 비교해요. 출발 공항과 인원, 연차, 예산을 정하면 다녀올 수 있는 도시와 1인 왕복 최저가가 나와요." />
     <link rel="canonical" href="${SITE}" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="막판항공권" />
     <meta property="og:title" content="땡처리 항공권 가격 비교 | 막판항공권" />
-    <meta property="og:description" content="여러 여행사의 땡처리 항공권을 모아 같은 날짜의 일반 항공권과 가격을 비교해요." />
+    <meta property="og:description" content="예산과 연차에 맞는 땡처리 항공권과 일반 항공권을 한곳에서 비교해요." />
     <meta property="og:url" content="${SITE}" />
     <meta property="og:image" content="${SITE}og.png" />
     <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: '막판항공권', url: SITE })}</script>

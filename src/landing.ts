@@ -147,7 +147,7 @@ export function fromPage(deals: Deal[], slug: string, code: string, site: string
   const sure = (l: Hit[]) => l.filter((h) => h.confirmed !== false), seen = open(ask(base), own, today), hits = sure(seen), q = newResults({ ...plainQuery(today), from: code, end: addDays(today, DAYS), leave: 1 }).q;
   const cities = firstOf(hits, (h) => cityOf(h.to)).map((low) => ({ low, city: cityOf(low.to), hits: hits.filter((h) => cityOf(h.to) === cityOf(low.to)) })).filter((c) => c.hits.length >= ENOUGH);
   const inside = new Set(cities.map((c) => c.city)), fit = hits.filter((h) => inside.has(cityOf(h.to))), low = fit[0];
-  /** 집에 도착하는 날과 시각 */
+  /** 떠난 공항으로 돌아와 도착하는 날과 시각 */
   const home = (h: Hit) => `${short(addDays(h.ret!, h.back!.arrDayOffset ?? 0))} ${h.back!.arr}`;
   const list = (l: Hit[], people = 1, named = true) => rows(l.map((h) => row(h, { ...q, adult: people }, named ? `${cityOf(h.to)} ` : '', [`${home(h)} ${from} 도착`, `연차 ${leaveDays(h)}일`, esc(h.airline), h.direct ? '직항' : h.direct === false && '경유', h.seats !== undefined && h.seats < 10 && `${h.seats}석 남음`])));
   /** 몇 자리가 남았는지 알려 주는 곳의 표만 둘이 갈 수 있다고 적어요. */
@@ -155,11 +155,11 @@ export function fromPage(deals: Deal[], slug: string, code: string, site: string
   return sheet({
     site, path: fromPath(slug), name: `${from} 출발 연차 하루 해외여행`,
     title: low ? `${from} 출발 연차 하루 해외여행 ${cities.length}곳, 왕복 ${man(low.price)}부터 | 막판항공권` : `${from} 출발 연차 하루 해외여행 | 막판항공권`,
-    desc: low ? `${from}에서 떠나 연차를 하루까지만 쓰고 다녀오는 해외 왕복 항공권이에요. ${cities.slice(0, 4).map((c) => `${c.city} ${won(c.low.price)}`).join(', ')}부터. 집에 도착하는 시각까지 보고 고르세요.` : `${from}에서 떠나 연차를 하루까지만 쓰고 다녀오는 해외 왕복 항공권을 모아요.`,
+    desc: low ? `${from}에서 떠나 연차를 하루까지만 쓰고 다녀오는 해외 왕복 항공권이에요. ${cities.slice(0, 4).map((c) => `${c.city} ${won(c.low.price)}`).join(', ')}부터. ${from}에 돌아오는 시각까지 보고 고르세요.` : `${from}에서 떠나 연차를 하루까지만 쓰고 다녀오는 해외 왕복 항공권을 모아요.`,
     hero: `${sticker(cities[0]?.city ?? '')}<h1>${from} 출발, 연차 하루로 다녀오는 해외여행</h1>
 <p>${low ? `지금 갈 수 있는 곳은 ${cities.length}곳이고, ${short(low.depart)}에 떠나는 <a href="${esc(dealUrl(low, q))}" rel="nofollow">${cityOf(low.to)} ${price(low)} 표</a>가 가장 싸요. ${home(low)}에 ${from}에 도착해요.` : '지금은 모아 둔 표가 없어요. 새로 나오면 여기에 실어요.'}</p>
 <a class="btn" href="${esc(ask(base))}">예산과 인원을 정해서 찾기</a>`,
-    body: `${part('도시마다 가장 싼 표', cities.length ? table(['도시', '떠나는 날', '1인 왕복', '집에 도착'], cities.map((c) => [`<a href="${esc(ask({ ...base, to: `city:${c.city}` }))}">${c.city}</a>`, short(c.low.depart), `<b>${price(c.low)}</b>`, home(c.low)])) : '')}
+    body: `${part('도시마다 가장 싼 표', cities.length ? table(['도시', '떠나는 날', '1인 왕복', `${from} 도착`], cities.map((c) => [`<a href="${esc(ask({ ...base, to: `city:${c.city}` }))}">${c.city}</a>`, short(c.low.depart), `<b>${price(c.low)}</b>`, home(c.low)])) : '')}
 ${part('연차 없이 다녀오는 표', list(firstOf(fit.filter((h) => leaveDays(h) === 0), (h) => cityOf(h.to)).slice(0, 5)))}
 ${part('두 자리 이상 남은 표', list(firstOf(two, (h) => cityOf(h.to)).slice(0, 5), 2))}
 ${cities.slice(0, 6).map((c) => part(`${from} 출발 ${c.city}`, list(firstOf(c.hits, when).slice(0, 4), 1, false) + (slugOf(c.city) ? `<p><small><a href="${cityPath(slugOf(c.city)!)}">${c.city} 항공권을 다른 출발지까지 보기</a></small></p>` : ''))).join('')}

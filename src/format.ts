@@ -14,7 +14,7 @@ export const man = (n: number) => (Math.ceil(n / 1000) / 10).toLocaleString('ko-
 
 /** 떠날 날을 손님이 고르는 표. 적힌 값은 그 기간의 최저가예요. */
 export const pickDay = (h: Pick<Hit, 'departFrom' | 'departTo'>) => h.departFrom !== h.departTo;
-/** 집에 도착하는 날과 시각. dated가 아니면 목록에 적힌 오는 날과 다를 때만 날짜를 적어요. */
+/** 돌아와서 내리는 날과 시각. dated가 아니면 목록에 적힌 오는 날과 다를 때만 날짜를 적어요. */
 function homeAt(h: Hit, dated: boolean) {
   const arr = h.back?.arr, late = h.back?.arrDayOffset ?? 0;
   return h.ret && arr && !pickDay(h) ? `${dated || late ? `${short(addDays(h.ret, late))} ` : ''}${arr} ${homeward(h.to)}` : undefined;
@@ -107,7 +107,7 @@ export const condLine = (q: Query, route = false) => [
   !route && (q.from ? `${fromLabel(q.from)} 출발` : '전국 출발'), q.dateMode === 'exact' && q.trip === 'oneway' ? short(q.start) : `${md(q.start)} ~ ${md(q.end)}`, passengerLabel(q),
   q.trip === 'oneway' ? '편도' : route && '왕복', q.directOnly && '직항만', q.leave !== undefined && leaveLabel(q.leave), q.by && byLabel(q.by), q.sureOnly && '미확정 제외', q.cheaperOnly && '일반보다 싼 표',
 ].filter(Boolean).join(' · ');
-/** 돌아오는 날 집에 도착해야 하는 시각 가운데 고를 수 있는 것 */
+/** 돌아오는 날 늦어도 내려야 하는 시각 가운데 고를 수 있는 것 */
 export const BY: [time: string, name: string][] = [['18:00', '저녁 6시'], ['21:00', '밤 9시'], ['23:00', '밤 11시']];
 export const byLabel = (by: string) => `${BY.find(([t]) => t === by)?.[1] ?? by}까지 도착`;
 export const leaveLabel = (n: number) => (n ? `연차 ${n}일까지` : '연차 없이');

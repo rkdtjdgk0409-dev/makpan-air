@@ -167,7 +167,7 @@ test('부산 출발 페이지는 연차 하루까지로 다녀올 수 있고 후
   assert.match(t, /부산 출발, 연차 하루로 다녀오는 해외여행 지금 갈 수 있는 곳은 1곳/);
   for (const city of ['후쿠오카', '제주', '오사카', '세부', '다낭', '방콕']) assert.ok(!t.split('다른 도시')[0].includes(city), city);
 });
-test('부산 출발 페이지의 표는 날짜와 값, 집에 도착하는 시각을 먼저 적고, 링크는 같은 조건의 앱 화면을 연다', () => {
+test('부산 출발 페이지의 표는 날짜와 값, 부산에 도착하는 시각을 먼저 적고, 링크는 같은 조건의 앱 화면을 연다', () => {
   const l = [trip({ price: 300000, seats: 3 }), trip({ price: 280500, seats: 1 }), trip({ price: 290000 }), trip({ price: 320000, back: { dep: '12:00', arr: '15:00' } })], html = busan(l), t = text(html);
   assert.match(t, /1\.8\(금\) ~ 1\.11\(월\) 280,500원 1\.11\(월\) 05:50 부산 도착 · 연차 0일 · 이스타항공/);
   const href = /<a href="(\/\?[^"]+)">타이베이<\/a>/.exec(html)![1].replaceAll('&amp;', '&'), v = fromUrl(new URLSearchParams(href.slice(2)), '2027-01-01')!;
