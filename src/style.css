@@ -2,7 +2,7 @@
 :root {
   --blue: #2340e8; --deep: #1a31bd; --soft: #e9edff;
   --ink: #171b26; --sub: #5a6376; --faint: #8b94a6; --line: #e4e7ee; --bg: #f1f3f8;
-  --tag: #ffdc32; --pale: #cfd8ff;
+  --tag: #ffdc32; --pale: #cfd8ff; --warn: #a33b05;
   --top: 0px;
   color-scheme: light;
   --font: "Toss Product Sans", "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -57,9 +57,26 @@ h3 { font-size: 15px; font-weight: 700; }
 .hero { background: var(--blue); color: #fff; padding: 22px 20px 64px; }
 .hero h1 .tag { display: inline-block; padding: 0 9px; border-radius: 5px; line-height: 1.22; transform: rotate(-2deg); font-variant-numeric: tabular-nums; }
 .lead { margin-top: 8px; font-size: 16px; }
-.hero .btn { margin-top: 20px; }
-.pill { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0 12px; padding: 0 12px; border-radius: 10px; background: #ffffff24; font-size: 15px; font-weight: 700; }
+.hero .btn { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 18px; }
+.hero .btn + .btn { margin-top: 8px; }
+.btn.clear { background: #ffffff24; }
+.hero [aria-pressed=true] .icon path { fill: currentColor; }
+.pill { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: -8px 0 10px; padding: 7px 12px; border-radius: 12px; background: #fff; color: var(--deep); font-size: 15px; font-weight: 700; line-height: 1.35; }
+.pill span { flex: 1; }
+.pill small { display: block; font-size: 13px; font-weight: 600; color: var(--sub); }
 .pill .icon:first-child path { fill: currentColor; }
+/* 가장 먼저 정하는 출발 공항, 인원, 연차. 아래 예산과 도시가 이 조건을 따라요. */
+.asks { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 16px; }
+.asks > * { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 12px; border: 0; border-radius: 10px; background-color: #ffffff24; color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.asks select { appearance: none; field-sizing: content; padding-right: 27px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 8px center; background-size: 16px; background-repeat: no-repeat; }
+.asks option { background: #fff; color: var(--ink); }
+/* 바로 가기와 조건 하나 바꾸기 */
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.quick button { min-height: 44px; padding: 0 11px; border-radius: 10px; background: #ffffff24; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.hero .small { margin-top: 12px; font-size: 13px; color: var(--pale); }
+.live .loosen { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.live .loosen button { flex-direction: column; justify-content: center; align-items: start; height: 100%; }
+.live .loosen span { font-size: 13px; }
 .live { transition: opacity .15s; }
 .live[aria-busy=true] { opacity: .6; }
 .none { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 24px 0 12px; }
@@ -79,11 +96,18 @@ h3 { font-size: 15px; font-weight: 700; }
 .live .range { margin-top: 10px; }
 .ends { display: flex; justify-content: space-between; margin-top: -8px; font-size: 15px; font-weight: 700; }
 
-.wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 122px; gap: 10px 4px; min-height: calc(var(--rows, 2) * 132px - 10px); margin-top: 14px; }
+/* 가격표 색의 뜻. 노란색은 땡처리, 흰색은 일반 항공권이에요. */
+.legend { display: flex; gap: 14px; margin-top: 10px; font-size: 14px; font-weight: 700; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend span::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: #fff; }
+.legend .bulk::before { background: var(--tag); }
+.wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 138px; gap: 4px; min-height: calc(var(--rows, 2) * 142px - 4px); margin-top: 12px; }
 .wall li { display: grid; justify-items: center; animation: stick .28s cubic-bezier(.2, 1.4, .4, 1); }
 .wall li button { display: flex; flex-direction: column; align-items: center; transition: transform .12s; }
 .wall li button:active { transform: scale(.94); }
 .wall .tag { position: relative; margin-top: -17px; padding: 4px 9px 5px; border-radius: 4px; box-shadow: 0 1px 2px #0a144a4d; text-align: center; line-height: 1.12; white-space: nowrap; }
+.wall .tag.plain { background: #fff; }
+.wall em { margin-top: 3px; font-size: 12px; font-style: normal; font-weight: 600; color: var(--pale); }
 .wall .tag span { display: block; font-size: 13px; font-weight: 600; }
 .wall .tag b { font-size: 18px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .wall li:nth-child(3n + 1) .tag { transform: rotate(-3deg); }
@@ -163,6 +187,10 @@ h3 { font-size: 15px; font-weight: 700; }
 .what b { font-size: 17px; letter-spacing: -.015em; }
 .what span, .how span { font-size: 14px; color: var(--sub); }
 .row em { font-style: normal; font-weight: 700; color: var(--ink); }
+/* 값 다음으로 보는 한 줄: 모두의 합계, 연차, 돌아오는 시각 */
+.row .key, .lines span.key { display: block; font-size: 14px; font-weight: 700; color: var(--ink); }
+.row .key span { font-size: inherit; color: inherit; }
+.row .key em { color: var(--warn); }
 .what .good, .how .good { font-weight: 700; color: var(--deep); }
 .what .dawn { font-weight: 600; color: var(--ink); }
 .what .seen { font-size: 13px; }
@@ -188,6 +216,14 @@ h3 { font-size: 15px; font-weight: 700; }
 .versus { top: 54px; height: 48px; font-size: 12px; font-weight: 600; }
 .mark[aria-pressed=true], .versus[aria-pressed=true] { color: var(--blue); }
 .versus:disabled { opacity: .35; cursor: default; }
+.cond-row { position: relative; }
+.cond-row > .row { padding-right: 58px; }
+.cond-row > .mark { top: 6px; }
+.moves { margin: -4px 20px 12px; padding: 2px 14px; border-radius: 12px; background: var(--bg); }
+.moves li + li { border-top: 1px solid var(--line); }
+.moves button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; width: 100%; min-height: 48px; padding: 7px 0; align-items: center; font-size: 15px; }
+.moves em { margin-left: 4px; font-size: 14px; font-style: normal; font-weight: 600; color: var(--sub); }
+.moves .good { color: var(--deep); font-weight: 700; }
 .gone p { display: flex; gap: 8px; margin-top: 8px; }
 .gone s { color: var(--sub); }
 .gone p button { min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--bg); font-size: 15px; font-weight: 600; }
@@ -209,18 +245,27 @@ select.chip { appearance: none; field-sizing: content; padding-right: 32px; bord
 .head { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 12px 20px 4px; }
 .head p { grid-column: 1 / -1; margin-top: 2px; font-size: 14px; color: var(--sub); }
 .head .link { grid-area: 1 / 2; }
+.head .fees { grid-column: 1; }
+.head .fees + .link { grid-area: auto / 2; font-size: 14px; }
+.conds { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px 0; }
+.saying { padding: 10px 20px 4px; font-size: 14px; font-weight: 600; text-wrap: pretty; }
 /* 땡처리와 일반 항공권, 비교 순서를 바꾸는 단추 */
 .kinds { display: flex; gap: 6px; padding: 8px 20px 6px; }
 .kinds button { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--bg); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .kinds [aria-pressed=true] { background: var(--blue); color: #fff; }
 .kinds button:disabled { color: var(--sub); cursor: default; }
-.pair { padding: 12px 20px; border-top: 1px solid var(--line); }
+.kinds .link { display: flex; align-items: center; gap: 1px; margin-left: auto; padding: 0; background: none; }
+.pair { display: grid; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .pair .btn { min-height: 52px; font-size: 17px; }
 .pair .soft { width: 100%; margin: 0; }
 .fold { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 56px; padding: 0 20px; border-top: 1px solid var(--line); font-weight: 700; }
 .fold .icon { color: var(--sub); transition: transform .15s; }
 .fold.open .icon { transform: rotate(180deg); }
-.empty { padding: 4px 20px 20px; }
+.empty { padding: 8px 20px 20px; }
+.empty > p { margin-top: 14px; }
+.empty .btn, .pair .btn, .lost .btn.sub { display: flex; justify-content: center; align-items: center; gap: 6px; }
+.empty .saying { padding-inline: 0; }
+.btn[aria-pressed=true] .icon path { fill: currentColor; }
 .loosen { display: grid; gap: 8px; margin-top: 10px; }
 .loosen button { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 10px; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 12px; background: var(--soft); color: var(--deep); }
 .loosen span { font-size: 14px; font-weight: 600; }
@@ -296,6 +341,22 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .versus-table tbody th { padding-top: 9px; font-size: 13px; font-weight: 600; color: var(--sub); }
 .versus-table tbody td { padding-top: 1px; padding-bottom: 10px; font-weight: 600; white-space: pre-line; }
 .versus-table .best { color: var(--deep); font-weight: 800; }
+/* 모두 합친 값. 비교함에서 가장 먼저 보는 줄이에요. */
+.versus-table .main td { font-size: calc(23px - var(--n) * 2px); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.versus-table thead em { display: block; margin-top: 4px; font-size: 13px; font-style: normal; font-weight: 700; color: var(--warn); }
+.versus-table .chosen { background: var(--soft); }
+.versus-table thead .chosen em { color: var(--deep); }
+.versus-table .off { color: var(--faint); }
+.versus-table .off b { color: inherit; }
+.versus-table .off.best { color: var(--faint); }
+.versus-table .tools { padding: 10px 20px 14px; font-size: 14px; font-weight: 500; color: var(--sub); white-space: normal; }
+.tools div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 10px 0 8px; }
+.versus-table .picks td { padding-top: 12px; padding-bottom: 12px; white-space: normal; }
+.versus-table .picks .btn { min-height: 56px; line-height: 1.25; }
+.lost { display: grid; gap: 6px; padding: 16px 20px 18px; background: var(--soft); }
+.lost h2 { font-size: 18px; }
+.lost .btn { margin-top: 6px; }
+.lost .btn.sub { min-height: 48px; margin-top: 2px; background: #fff; font-size: 16px; }
 .versus-table .best .icon { display: inline-block; margin-left: 3px; vertical-align: -3px; }
 .versus-table tfoot td { padding-top: 10px; }
 .versus-table .btn { width: 100%; min-height: 48px; padding: 0; font-size: 15px; }
@@ -309,6 +370,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .ticket .cost { margin-top: 6px; font-size: 15px; }
 .ticket .cost b { display: inline-block; margin-right: 6px; font-size: 27px; line-height: 1.3; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .ticket .cost .tag { padding: 1px 10px 2px; border-radius: 5px; transform: rotate(-1.5deg); }
+.ticket .key { margin-top: 4px; font-weight: 700; }
 .ticket .state-line { margin-top: 3px; font-size: 14px; color: var(--pale); }
 .ticket .state-line a, .ticket .state-line span { display: inline-block; padding: 6px 0; }
 .ticket .state-line a { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
@@ -317,7 +379,9 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .acts [aria-pressed=true] { background: #fff; color: var(--deep); }
 .acts button:disabled { opacity: .5; }
 .detail section { padding: 22px 20px; }
-.asked { padding: 12px 20px; background: var(--bg); font-size: 14px; color: var(--sub); }
+.asked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 20px; background: var(--bg); font-size: 14px; color: var(--sub); }
+.asked > p { flex: 1 1 100%; }
+.asked .btn { min-height: 44px; margin-top: 4px; padding: 0 16px; border-radius: 10px; font-size: 15px; }
 .asked.news { background: var(--soft); color: var(--ink); font-weight: 600; }
 .asked .link { min-height: 0; padding: 4px 0; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .detail section + section, .detail section + div > section, .detail div + section { border-top: 10px solid var(--bg); }
@@ -427,7 +491,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .mindful + .hint { margin-top: 16px; }
 .bar { position: fixed; z-index: 2; bottom: 0; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; width: 100%; max-width: 480px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)) 20px; background: #fff; border-top: 1px solid var(--line); }
 .bar p { grid-column: 1 / -1; font-size: 14px; }
-.bar p b { font-size: inherit; letter-spacing: 0; }
+.bar p :is(b, strong) { font-size: inherit; font-weight: 700; letter-spacing: 0; }
 .bar span { display: block; font-size: 13px; color: var(--sub); }
 .bar b { font-size: 20px; line-height: 1.3; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar .btn { min-height: 52px; padding: 0 18px; font-size: 17px; }
@@ -507,14 +571,14 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .cap h3 b { color: var(--ink); }
 
 @media (hover: hover) {
-  .btn:hover:not(:disabled, .sub, .light) { background: var(--deep); }
+  .btn:hover:not(:disabled, .sub, .light, .clear) { background: var(--deep); }
   .row:hover { background: var(--bg); }
   .deal.on .row:hover { background: none; }
   .btn.sub:hover, .links a:hover, .stepper button:hover:not(:disabled), .chip:hover:not([aria-pressed=true], :disabled), .kinds button:hover:not([aria-pressed=true], :disabled) { background: var(--line); }
   .pick:hover b, .days button:hover:not(:disabled, .edge), .more:hover, .all:hover, .link:hover, .fold:hover, .soft:hover { text-decoration: underline; text-underline-offset: 3px; }
   .route button:hover b, .cells button:hover b { color: var(--blue); }
   .mark:hover, .versus:hover:not(:disabled) { color: var(--blue); }
-  .acts button:hover:not([aria-pressed=true], :disabled), .wall .rest:hover, .pill:hover { background: #ffffff33; }
+  .acts button:hover:not([aria-pressed=true], :disabled), .wall .rest:hover, .quick button:hover, .asks > :hover, .btn.clear:hover { background-color: #ffffff38; }
   .wall li button:hover { transform: translateY(-3px); }
   .stays li:hover { border-color: var(--blue); }
   .stays .doors a:hover { background: var(--line); }
@@ -525,6 +589,9 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
   .home .row { gap: 8px; }
   .home .row .sticker { width: 44px; height: 44px; }
   .what span, .how span { font-size: 13px; }
+  .asks { gap: 5px; }
+  .asks > * { padding-left: 10px; font-size: 14px; }
+  .quick button { padding: 0 9px; font-size: 13px; }
   .band { padding-inline: 11px; }
   .band b { font-size: 19px; }
   .band span { font-size: 12px; }
@@ -540,6 +607,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
   .panes > main { max-width: none; width: 100%; min-height: 0; border-radius: 16px; }
   .panes .top { padding-top: 14px; }
   .pane { position: sticky; top: calc(var(--top) + 20px); max-height: calc(100dvh - var(--top) - 40px); overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; background: #fff; scrollbar-width: thin; }
+  .pane[aria-busy=true] { opacity: .55; }
   .pane > .hint { padding: 90px 40px; text-align: center; text-wrap: balance; }
   .pane .form { padding-bottom: 0; }
   .pane .cells + .btn { margin-top: 14px; }

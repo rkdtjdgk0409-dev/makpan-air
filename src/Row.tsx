@@ -4,7 +4,7 @@ import { cityOf, isKorea } from '../shared/places.ts';
 import { short } from '../shared/dates.ts';
 import { tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { checked, dawnNote, days, keyFacts, md, pickDay, UNSURE, UNTIMED, whenLines, won } from './format.ts';
+import { checked, dawnNote, days, keyFacts, md, pickDay, UNSURE, UNTIMED, won } from './format.ts';
 import { change } from './kept.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 import { MAX_COMPARE } from './view.ts';
@@ -109,7 +109,7 @@ export function StickerRow({ h, today, from, people, open }: { h: Hit; today: st
   return (
     <button className="row" onClick={open}>
       <Sticker city={cityOf(h.to)} size={56} />
-      <span className="what"><b>{cityOf(h.to)}</b><Key h={h} people={people} />{whenLines(h).map((l) => <span key={l}>{l}</span>)}<span>{about}{mind && ', '}<em>{mind}</em></span></span>
+      <span className="what"><b>{cityOf(h.to)}</b><Key h={h} people={people} /><span>{days(h)}</span><span>{about}{mind && ', '}<em>{mind}</em></span></span>
       <span className="how"><Price n={h.price} from={h.priceIsFrom} /><span>{src.name}</span></span>
     </button>
   );

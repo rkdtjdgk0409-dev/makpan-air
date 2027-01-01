@@ -86,6 +86,8 @@ function Offers({ q, patch, info, today, budget, setBudget }: Props & { info: Ov
 function Hero(p: Props & { info: Overview }) {
   const { q, patch, info, busy, today, budget, range: { min, max }, setBudget, run, quick, kept, keep } = p;
   const trip = q.trip === 'round' ? '왕복' : '편도', old = outdated(info.collectedAt), state = heroOf(info, budget), got = reach(info, budget), view = newResults({ ...q, to: '' }, state === 'none' ? 0 : budget * 10000), saved = kept(view);
+  /** 땡처리는 없고 일반 항공권만 있어요. */
+  const some = state === 'normal' || state === 'wait', dates = `${md(q.start)} ~ ${md(q.end)}`;
   const asks = quickAsks(q, today).map((a, i) => ({ ...a, n: info.quick[i] })).filter((a) => a.n);
   useEffect(() => { if (!busy) trackOnce('home', 'home', { state, special: got.bulk, normal: got.normal, all: got.total, budget, people: q.adult + q.child, leave: q.leave }, 'impression'); }, [busy]);
   const save = (main: boolean) => <>
@@ -105,10 +107,10 @@ function Hero(p: Props & { info: Overview }) {
   const regular = (main: boolean) => <button className={main ? 'btn light wide' : 'btn clear wide'} onClick={() => run({ to: '', bulkOnly: false, cheaperOnly: false }, undefined, { tab: 'normal' })}>일반 항공권 {got.normal}곳 보기</button>;
   return (
     <div className="live" aria-busy={busy}>
-      <h1>{trip} <span className="tag">{budget}만원</span>{state === 'normal' || state === 'wait' ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `일반 항공권은 ${got.normal}곳 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
+      <h1>{some && '1인 '}{trip} <span className="tag">{budget}만원</span>{some ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `일반 항공권은 ${got.normal}곳 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
       <p className="lead">{{
-        all: `${md(q.start)} ~ ${md(q.end)}, 1인 최저가예요`, normal: `지금 조건에 맞는 땡처리는 없어요. ${[got.abroad && `해외 ${got.abroad}곳`, got.home && `국내 ${got.home}곳`].filter(Boolean).join(', ')}이에요.`,
-        wait: `같은 조건의 일반 항공권은 ${got.normal}곳 있어요.`, low: `1인당 ${man(low - budget * 10000)}을 올리면 ${together(q)} 갈 수 있어요`,
+        all: `${dates}, 1인 최저가예요`, normal: `${dates}에 떠나는 땡처리는 없어요. ${[got.abroad && `해외 ${got.abroad}곳`, got.home && `국내 ${got.home}곳`].filter(Boolean).join(', ')}이에요.`,
+        wait: `${dates}에 떠나는 일반 항공권은 ${got.normal}곳 있어요.`, low: `1인당 ${man(low - budget * 10000)}을 올리면 ${together(q)} 갈 수 있어요`,
       }[state]}</p>
       {old && <p className="lead">{old}</p>}
       <Range name="budget" label={`1인 ${trip} 예산`} value={budget} min={min} max={max} say={`${budget}만원, 땡처리 ${got.bulk}곳, 일반 항공권 ${got.normal}곳`} set={setBudget} />
@@ -130,7 +132,7 @@ function Hero(p: Props & { info: Overview }) {
         </ul>
       </>}
       {state === 'low' ? <button className="btn light" onClick={() => setBudget(up)}>예산을 {up}만원으로 올리기</button> : state === 'normal' ? <>{regular(true)}{save(false)}</> : state === 'wait' && <>{save(true)}{regular(false)}</>}
-      {(state === 'normal' || state === 'wait') && <Offers {...p} />}
+      {some && <Offers {...p} />}
       {asks.length > 0 && <ul className="quick" aria-label="바로 가기">{asks.map((a) => <li key={a.name}><button onClick={() => quick(a)}>{a.name} <b>{a.n}곳</b></button></li>)}</ul>}
       <p className="small">{got.untimed > 0 && `시간 미확인으로 제외한 표 ${got.untimed.toLocaleString('ko-KR')}개. `}가격과 남은 좌석은 예약 전에 확인해 주세요.</p>
     </div>
