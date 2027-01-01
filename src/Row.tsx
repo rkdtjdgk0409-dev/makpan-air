@@ -5,7 +5,7 @@ import { short } from '../shared/dates.ts';
 import { saving, tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { MAX_COMPARE } from './compare.ts';
-import { basis, checked, dawnNote, md, versus, whenLines, won } from './format.ts';
+import { checked, dawnNote, md, versus, whenLines, won } from './format.ts';
 import { change } from './kept.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 
@@ -45,15 +45,15 @@ export function facts(h: Hit, from: string) {
   return dots([leaves(h, from), ...h.airline.split(', '), h.direct === undefined ? '' : h.direct ? '직항' : '경유', h.confirmed && '출발 확정', few(h), !!h.minPeople && h.minPeople > 1 && `${h.minPeople}명부터`]);
 }
 
-/** 도시 한 줄. 대표 표의 날짜와 가격, 할인이에요. from은 그 표가 도시에서 가장 싼 표일 때, best는 그 도시가 목록에서 가장 쌀 때예요. count를 주면 좌석 대신 표가 몇 개인지 적어요. */
+/** 도시 한 줄. 대표 표의 날짜와 가격이에요. from은 그 표가 도시에서 가장 싼 표일 때, best는 그 도시가 목록에서 가장 쌀 때예요. count를 주면 좌석 대신 표가 몇 개인지 적어요. */
 export function CityRow({ c, from, best, count, open }: { c: CityDeal; from?: boolean; best?: boolean; count?: boolean; open: () => void }) {
-  const h = c.low, off = Math.floor((saving(h) ?? 0) * 100), when = h.departFrom !== h.departTo ? `${md(h.depart)}부터` : md(h.depart) + (h.ret ? ` ~ ${md(h.ret)}` : '');
+  const h = c.low, when = h.departFrom !== h.departTo ? `${md(h.depart)}부터` : md(h.depart) + (h.ret ? ` ~ ${md(h.ret)}` : '');
   return (
     <button className="row city" onClick={open}>
       <Sticker city={c.city} size={44} now />
       <span className="lines">
         <span><b>{c.city}</b><b className={best ? 'price tag' : 'price'}>{best && <span className="hide">최저가 </span>}{won(c.price)}{from && c.count > 1 && <small>부터</small>}</b></span>
-        <span><span>{c.unsure ? <>{when} · <em>출발 미확정</em></> : dots([when, h.direct ? '직항' : h.direct === false && '경유', count ? `표 ${c.count}개` : h.seats !== undefined && h.seats < 10 && `${h.seats}석`])}</span>{off > 0 && <span className="good">일반보다 {off}% 싸요</span>}</span>
+        <span><span>{c.unsure ? <>{when} · <em>출발 미확정</em></> : dots([when, h.direct ? '직항' : h.direct === false && '경유', count ? `표 ${c.count}개` : h.seats !== undefined && h.seats < 10 && `${h.seats}석`])}</span></span>
       </span>
     </button>
   );
@@ -67,16 +67,15 @@ interface Props {
   best?: boolean;
   /** 여러 도시가 섞인 목록이면 도시 이름을 앞세워요. */
   mixed?: boolean;
-  /** 저장할 때의 가격. 주면 일반 항공권 대신 그때와 견줘요. */
+  /** 저장할 때의 가격. 주면 그때보다 오르내린 값을 적어요. */
   was?: number;
   /** 넓은 화면에서 옆에 펼쳐 둔 표 */
   on?: boolean;
 }
 
-/** 표 한 줄. 가격 옆에 왜 싼지, 언제 확인한 값인지까지 함께 보여 줘요. */
+/** 표 한 줄. 언제 확인한 값인지까지 함께 보여 줘요. 다른 값보다 싸거나 비싸다는 말은 적지 않아요. */
 export function DealRow({ h, open, from, exact, best, mixed, was, on }: Props) {
-  const src = SOURCES[h.source], why = was ? change(was, h.price) : basis(h), good = was ? h.price < was : (saving(h) ?? 0) > 0;
-  const dawn = dawnNote(h), fly = dots([span(h.out, '가는 편'), span(h.back, '오는 편')]);
+  const src = SOURCES[h.source], dawn = dawnNote(h), fly = dots([span(h.out, '가는 편'), span(h.back, '오는 편')]);
   return (
     <div className={on ? 'deal on' : 'deal'}>
       <button className="row" onClick={open} aria-current={on || undefined}>
@@ -85,7 +84,7 @@ export function DealRow({ h, open, from, exact, best, mixed, was, on }: Props) {
           {mixed && <span className="dawn">{days(h, exact)}</span>}
           <span>{h.confirmed === false && <em>출발 미확정 · </em>}{facts(h, from)}{mixed && !src.bulk && ' · 일반 항공권'}</span>
           <span className={dawn ? 'dawn' : ''}>{dawn || fly || '비행 시각은 판매처에서 확인'}</span>
-          {why && <span className={good ? 'good' : ''}>{why}</span>}
+          {was && <span className={h.price < was ? 'good' : ''}>{change(was, h.price)}</span>}
           <span className="seen">{dots([src.name, checked(h.collectedAt)])}</span>
         </span>
         <Price n={h.price} from={h.priceIsFrom} best={best} />

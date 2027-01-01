@@ -5,7 +5,7 @@ import { addDays, diffDays, short } from '../shared/dates.ts';
 import { compareLinks, compareReturn, saving, tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { compareRows } from './compare.ts';
-import { basis, checked, guide, passengerLabel, shareText, won } from './format.ts';
+import { checked, guide, passengerLabel, shareText, won } from './format.ts';
 import { Links } from './Links.tsx';
 import { Instead } from './Picks.tsx';
 import { CompareButton, dots, FEES, SaveButton, Tools } from './Row.tsx';
@@ -102,7 +102,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
   const seen = regular.filter((r) => r.from === hit.from && r.to === hit.to)
     .sort((a, b) => Math.abs(diffDays(a.depart, hit.depart)) - Math.abs(diffDays(b.depart, hit.depart))).slice(0, 2);
   const refs = [...(usual ? [{ ...usual, seller }] : []), ...seen], top = Math.max(hit.price, ...refs.map((r) => r.price));
-  const links = compareLinks({ ...hit, ret }, q), why = basis(hit);
+  const links = compareLinks({ ...hit, ret }, q);
   const facts = compareRows([hit], q, today).filter((r) => ['쓰는 연차', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경'].includes(r.name));
   const mind = [...tradeoffs(hit, today).filter((t) => !['귀국일 확인 필요', '출발 미확정', '짧은 일정', '밤 출발', '새벽 출발'].includes(t)), ...(hit.notes ?? [])];
   const Root = beside ? 'div' : 'main';
@@ -112,7 +112,6 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         <h1>{cityOf(hit.from)} <Icon name="to" /><span className="hide">에서</span> {city}</h1>
         <Sticker city={city} size={72} now />
         <p className="cost"><b className={(saving(hit) ?? 0) > 0 ? 'tag' : ''}>{won(hit.price)}{hit.priceIsFrom && <small>~</small>}</b> 1인 {hit.trip === 'round' ? '왕복' : '편도'}</p>
-        {why && <p className={(saving(hit) ?? 0) > 0 ? 'why good' : 'why'}>{why}</p>}
         <p className="state-line">{dots([hit.confirmed === false ? '출발 미확정' : hit.confirmed && '출발 확정', hit.seats !== undefined && `${hit.seats}석 남음`, `${src.name} ${checked(hit.collectedAt)}`])}</p>
         {/* 숙소를 기다릴 때도 한 줄을 차지해서, 값이 온 뒤에 아래 단추가 밀리지 않아요. */}
         {stay.now && !stay.now.unsure && <p className="state-line">{stay.state === 'ok'

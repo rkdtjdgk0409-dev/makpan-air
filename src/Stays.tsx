@@ -30,7 +30,7 @@ export function StaySection({ h, q, stay }: { h: Hit; q: Query; stay: Rooms }) {
   // 숙소가 화면에 보인 것까지 세어야, 본 사람 가운데 몇이 눌렀는지 알 수 있어요.
   useEffect(() => {
     if (state !== 'ok' || !box.current) return;
-    const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) { eye.disconnect(); see(true); track('show_stays', { city }, 'impression'); } });
+    const eye = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { eye.disconnect(); see(true); track('show_stays', { city }, 'impression'); } });
     eye.observe(box.current);
     return () => eye.disconnect();
   }, [state]);

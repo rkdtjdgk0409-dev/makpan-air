@@ -7,7 +7,7 @@ import { parseQuery, toParams } from '../shared/query.ts';
 import { firstBudget, inBudget, priceRange, showcase, sureFirst } from '../src/budget.ts';
 import { shelves } from '../src/shelves.ts';
 import { applyFilter, conditions, NO_FILTER, sorted } from '../src/filter.ts';
-import { basis, checked, dawnNote, guide, man, outdated, shareText, staySums, stayWhy, versus, whenLines } from '../src/format.ts';
+import { checked, dawnNote, guide, man, outdated, shareText, staySums, stayWhy, versus, whenLines } from '../src/format.ts';
 import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeCond, toggleCond, togglePick } from '../src/kept.ts';
 import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
 import { nightsOf } from '../shared/stays.ts';
@@ -178,12 +178,6 @@ test('새로 나온 표는 지난번에 다녀간 뒤에 처음 보인 표를 �
 });
 test('일반 항공권과 견준 말은 실제보다 싸 보이지 않는다', () => {
   assert.deepEqual([undefined, 0.589, 0.004, 0, -0.001, -0.25].map(versus), ['', '일반보다 58% 싸요', '일반과 비슷해요', '일반과 비슷해요', '일반보다 1% 비싸요', '일반보다 25% 비싸요']);
-});
-test('싼 근거에는 무엇과 견준 값인지와 차이를 원 단위로 적고, 카드로만 되는 값이면 카드 이름을 적는다', () => {
-  const at = (price: number, o: object = {}, d: Partial<Deal> = {}) => basis(byId([deal({ id: 'x', price: 249000, usual: { price, airline: '진에어', depart: '2027-01-02', ret: '2027-01-05', ...o }, ...d })], ['x'], today)[0]);
-  assert.deepEqual([at(504200, { card: '롯데카드' }), at(504200, { card: 'IBK기업은행 카드' }), at(300000), at(249000), at(200000), at(300000, {}, { departTo: '2027-01-21' })],
-    ['같은 날짜 롯데카드가보다 255,200원 싸요', '같은 날짜 IBK기업은행 카드가보다 255,200원 싸요', '같은 날짜 일반 항공권보다 51,000원 싸요', '같은 날짜 일반 항공권과 값이 같아요', '같은 날짜 일반 항공권보다 49,000원 비싸요', '이 기간 일반 항공권 최저가보다 51,000원 싸요']);
-  assert.equal(basis(byId([deal({ id: 'x' })], ['x'], today)[0]), '');
 });
 test('새벽에 내리거나 떠나는 표는 현지 날짜로 알려 주고, 가격은 확인한 시각과 함께 보여 준다', () => {
   const at = (o: Partial<Deal>) => dawnNote(byId([deal({ id: 'x', ...o })], ['x'], today)[0]);

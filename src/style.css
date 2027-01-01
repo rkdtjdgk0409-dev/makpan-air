@@ -163,7 +163,6 @@ h3 { font-size: 15px; font-weight: 700; }
 .lines .price { font-size: 19px; color: var(--deep); }
 .lines span span { font-size: 14px; color: var(--sub); }
 .lines .price.tag { color: var(--ink); }
-.lines .good { flex: none; font-weight: 700; color: var(--deep); }
 /* 표 한 줄. 오른쪽 끝에 저장과 비교 단추가 위아래로 있어서, 글은 그 앞까지만 써요. */
 .deal { position: relative; }
 .deal .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 13px 58px 13px 20px; }
@@ -298,7 +297,6 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .ticket .cost { margin-top: 6px; font-size: 15px; }
 .ticket .cost b { display: inline-block; margin-right: 6px; font-size: 27px; line-height: 1.3; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .ticket .cost .tag { padding: 1px 10px 2px; border-radius: 5px; transform: rotate(-1.5deg); }
-.ticket .why { margin-top: 10px; font-size: 16px; font-weight: 700; }
 .ticket .state-line { margin-top: 3px; font-size: 14px; color: var(--pale); }
 .ticket .state-line a, .ticket .state-line span { display: inline-block; padding: 6px 0; }
 .ticket .state-line a { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

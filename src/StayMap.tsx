@@ -33,7 +33,8 @@ export function StayMap({ to, picks, seen }: { to: string; picks: Choice[]; seen
   // 구글 지도는 띄운 횟수로 요금이 세여서, 지도까지 내려온 사람에게만 띄워요.
   useEffect(() => {
     if (flat) return;
-    const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) { eye.disconnect(); setNear(true); } });
+    // 화면이 바쁘면 들어오기 전과 들어온 뒤의 알림이 한꺼번에 와요. 첫 번째만 보면 지도를 영영 띄우지 않아요.
+    const eye = new IntersectionObserver((l) => { if (l.some((e) => e.isIntersecting)) { eye.disconnect(); setNear(true); } });
     eye.observe(box.current!);
     return () => { eye.disconnect(); closeGoogle(); };
   }, [flat]);

@@ -16,14 +16,6 @@ export function versus(save: number | undefined) {
   return n ? `일반보다 ${n}% ${save > 0 ? '싸요' : '비싸요'}` : '일반과 비슷해요';
 }
 
-/** 왜 싼 표인지. 무엇과 견줬는지와 차이를 원 단위로 적고, 카드로 결제할 때만 되는 값이면 카드 이름을 밝혀요. */
-export function basis(h: Hit) {
-  if (!h.usual) return '';
-  const { price, card } = h.usual, gap = price - h.price, open = h.departFrom !== h.departTo;
-  const than = `${open ? '이 기간' : h.ret ? '같은 날짜' : '같은 날 떠나는'} ${card ? `${card}가` : `일반 항공권${open ? ' 최저가' : ''}`}`;
-  return gap ? `${than}보다 ${won(Math.abs(gap))} ${gap > 0 ? '싸요' : '비싸요'}` : `${than}${card || open ? '와' : '과'} 값이 같아요`;
-}
-
 /** 새벽에 내리거나 떠나는 표면 현지 날짜로 알려 줘요. 숙소를 며칠로 잡을지가 달라져요. */
 export const dawnNote = (h: Hit) => [
   dawnIn(h) && `${short(addDays(h.depart, h.out?.arrDayOffset ?? 0))} 새벽 도착`,
