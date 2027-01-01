@@ -150,7 +150,8 @@ export function fromPage(deals: Deal[], slug: string, code: string, site: string
   /** 집에 도착하는 날과 시각 */
   const home = (h: Hit) => `${short(addDays(h.ret!, h.back!.arrDayOffset ?? 0))} ${h.back!.arr}`;
   const list = (l: Hit[], people = 1, named = true) => rows(l.map((h) => row(h, { ...q, adult: people }, named ? `${cityOf(h.to)} ` : '', [`${home(h)} ${from} 도착`, `연차 ${leaveDays(h)}일`, esc(h.airline), h.direct ? '직항' : h.direct === false && '경유', h.seats !== undefined && h.seats < 10 && `${h.seats}석 남음`])));
-  const two = sure(open(ask({ ...base, adult: 2 }), own, today)).filter((h) => inside.has(cityOf(h.to))), slugOf = (city: string) => CITY_PAGES.find(([, c]) => c === city)?.[0];
+  /** 몇 자리가 남았는지 알려 주는 곳의 표만 둘이 갈 수 있다고 적어요. */
+  const two = sure(open(ask({ ...base, adult: 2 }), own, today)).filter((h) => inside.has(cityOf(h.to)) && h.seats !== undefined), slugOf = (city: string) => CITY_PAGES.find(([, c]) => c === city)?.[0];
   return sheet({
     site, path: fromPath(slug), name: `${from} 출발 연차 하루 해외여행`,
     title: low ? `${from} 출발 연차 하루 해외여행 ${cities.length}곳, 왕복 ${man(low.price)}부터 | 막판항공권` : `${from} 출발 연차 하루 해외여행 | 막판항공권`,
@@ -160,7 +161,7 @@ export function fromPage(deals: Deal[], slug: string, code: string, site: string
 <a class="btn" href="${esc(ask(base))}">예산과 인원을 정해서 찾기</a>`,
     body: `${part('도시마다 가장 싼 표', cities.length ? table(['도시', '떠나는 날', '1인 왕복', '집에 도착'], cities.map((c) => [`<a href="${esc(ask({ ...base, to: `city:${c.city}` }))}">${c.city}</a>`, short(c.low.depart), `<b>${price(c.low)}</b>`, home(c.low)])) : '')}
 ${part('연차 없이 다녀오는 표', list(firstOf(fit.filter((h) => leaveDays(h) === 0), (h) => cityOf(h.to)).slice(0, 5)))}
-${part('둘이 함께 떠날 수 있는 표', list(firstOf(two, (h) => cityOf(h.to)).slice(0, 5), 2))}
+${part('두 자리 이상 남은 표', list(firstOf(two, (h) => cityOf(h.to)).slice(0, 5), 2))}
 ${cities.slice(0, 6).map((c) => part(`${from} 출발 ${c.city}`, list(firstOf(c.hits, when).slice(0, 4), 1, false) + (slugOf(c.city) ? `<p><small><a href="${cityPath(slugOf(c.city)!)}">${c.city} 항공권을 다른 출발지까지 보기</a></small></p>` : ''))).join('')}
 <section><h2>연차는 이렇게 세었어요</h2><p>주말과 공휴일을 빼고, 밤 9시 뒤에 떠나는 날과 새벽 6시 전에 돌아오는 날도 빼고 세었어요. 비행 시각을 알려 주지 않는 표는 셀 수 없어서 싣지 않았고, 출발이 확정되지 않은 표도 뺐어요.</p>${low ? made(seen, now, `오늘부터 ${DAYS}일 안에 떠나는 표이고, 세금과 유류할증료를 포함한 성인 1인 값이에요. 예약할 때는 달라질 수 있어요.`) : ''}</section>
 <section><h2>다른 도시</h2>${cityLinks(fromPath(slug))}</section>`,

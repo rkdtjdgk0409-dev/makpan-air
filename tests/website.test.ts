@@ -168,12 +168,12 @@ test('부산 출발 페이지는 연차 하루까지로 다녀올 수 있고 후
   for (const city of ['후쿠오카', '제주', '오사카', '세부', '다낭', '방콕']) assert.ok(!t.split('다른 도시')[0].includes(city), city);
 });
 test('부산 출발 페이지의 표는 날짜와 값, 집에 도착하는 시각을 먼저 적고, 링크는 같은 조건의 앱 화면을 연다', () => {
-  const l = [trip({ price: 300000 }), trip({ price: 280500, seats: 1 }), trip({ price: 320000, back: { dep: '12:00', arr: '15:00' } })], html = busan(l), t = text(html);
+  const l = [trip({ price: 300000, seats: 3 }), trip({ price: 280500, seats: 1 }), trip({ price: 290000 }), trip({ price: 320000, back: { dep: '12:00', arr: '15:00' } })], html = busan(l), t = text(html);
   assert.match(t, /1\.8\(금\) ~ 1\.11\(월\) 280,500원 1\.11\(월\) 05:50 부산 도착 · 연차 0일 · 이스타항공/);
   const href = /<a href="(\/\?[^"]+)">타이베이<\/a>/.exec(html)![1].replaceAll('&amp;', '&'), v = fromUrl(new URLSearchParams(href.slice(2)), '2027-01-01')!;
-  assert.deepEqual([v.q.from, v.q.to, v.q.leave, v.q.start, applyFilter(search(l, v.q, '2027-01-01'), v.filter).length], ['PUS', 'city:타이베이', 1, '2027-01-01', 3]);
-  // 한 자리만 남은 표는 둘이 가는 목록에 넣지 않아요.
-  assert.match(t, /둘이 함께 떠날 수 있는 표 타이베이 1\.8\(금\) ~ 1\.11\(월\) 300,000원/);
+  assert.deepEqual([v.q.from, v.q.to, v.q.leave, v.q.start, applyFilter(search(l, v.q, '2027-01-01'), v.filter).length], ['PUS', 'city:타이베이', 1, '2027-01-01', 4]);
+  // 한 자리만 남았거나 몇 자리가 남았는지 모르는 표는 둘이 가는 목록에 넣지 않아요.
+  assert.match(t, /두 자리 이상 남은 표 타이베이 1\.8\(금\) ~ 1\.11\(월\) 300,000원/);
   assert.match(t, /연차 없이 다녀오는 표 타이베이 1\.8\(금\) ~ 1\.11\(월\) 280,500원/);
 });
 test('부산 출발 페이지는 표가 없는 날에도 열리고, 없다고 적는다', () => {
