@@ -25,3 +25,5 @@ export function matchParty(h: Hit, { trips }: PartyFares): { trip: PartyTrip; lo
   const key = flightKey(h), trip = trips.find((t) => t.key === key);
   return trip ? { trip } : { low: trips[0] };
 }
+/** 다시 물은 값으로 바꾼 표. price는 합계를 좌석에 앉는 사람 수로 나눈 1인 평균이에요. */
+export const withParty = (h: Hit, { price, seats, url }: PartyTrip, at: string, people: number): Hit => ({ ...h, price: price / people, seats, url, collectedAt: at, priceIsFrom: undefined });

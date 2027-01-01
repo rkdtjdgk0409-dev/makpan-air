@@ -9,6 +9,18 @@ const params = (ask: Query | string[]) => (Array.isArray(ask) ? new URLSearchPar
 const BASE = import.meta.env.VITE_API_BASE ?? '';
 const KEEP = 5 * 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
+/** 기억해 둘 답의 수. 답 하나에 표가 몇천 개씩 들어서, 오래 쓰면 휴대폰의 메모리가 모자라요. */
+const ANSWERS = 16;
+/** 꺼내 본 것을 맨 뒤로 옮겨서, 오래 안 본 것부터 지워요. */
+function recall(key: string) {
+  const kept = cache.get(key);
+  if (kept) { cache.delete(key); cache.set(key, kept); }
+  return kept;
+}
+function remember(key: string, data: unknown) {
+  cache.set(key, { at: Date.now(), data });
+  for (const old of cache.keys()) { if (cache.size <= ANSWERS) return; cache.delete(old); }
+}
 
 /** 압축한 파일을 풀어요. 서버가 압축을 풀라고 알려 주면 브라우저가 이미 풀어 놔요. */
 async function inflate(bytes: Uint8Array<ArrayBuffer>) {
@@ -39,6 +51,10 @@ async function unpack(): Promise<Deal[]> {
 const RELAY = import.meta.env.VITE_STAYS_BASE ?? 'https://makpan-stays.makpanhub.workers.dev';
 export const PREVIEW = import.meta.env.MODE === 'preview';
 const answers = new Map<string, Promise<unknown>>();
+/** 다시 물은 항공권 값은 금방 달라져서 10분이 지나면 잊어요. */
+const FLY = 10 * 60_000;
+/** 이미 물어 둔 답이 있는지. 있으면 다시 누르지 않아도 바로 보여 줘요. */
+export const answered = (path: string) => answers.has(path);
 let samples: Promise<Record<string, unknown>> | undefined;
 async function askRelay(path: string) {
   if (PREVIEW) {
@@ -50,21 +66,24 @@ async function askRelay(path: string) {
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
   return res.json();
 }
-/** 여러 가지를 함께 물어서 온 것부터 돌려줘요. 기다리는 답은 undefined, 못 받은 답은 null이에요. */
-export function useRelay<T>(paths: string[]) {
+/** 여러 가지를 함께 물어서 온 것부터 돌려줘요. 기다리는 답은 undefined, 못 받은 답은 null이에요. 손님이 눌러서 묻는 것은 wait가 0이에요. */
+export function useRelay<T>(paths: string[], wait = 1000) {
   const [got, set] = useState<Record<string, T | null>>({}), [turn, again] = useState(0), asked = useRef(false);
   useEffect(() => {
     let on = true;
     const ask = () => {
       asked.current = paths.length > 0;
       for (const p of paths) {
-        if (!answers.has(p)) answers.set(p, askRelay(p).catch(() => { answers.delete(p); return null; }));
+        if (!answers.has(p)) {
+          answers.set(p, askRelay(p).catch(() => { answers.delete(p); return null; }));
+          if (p.startsWith('/fly/')) setTimeout(() => answers.delete(p), FLY);
+        }
         answers.get(p)!.then((d) => { if (on) set((g) => ({ ...g, [p]: d as T | null })); });
       }
     };
     // 물을 수 있는 횟수가 적어서, 1초쯤 머문 표만 물어요. 목록에서 빠르게 넘겨 본 표까지 묻지 않아요. 보던 표에서 인원을 바꾸면 바로 물어요.
-    const wait = setTimeout(ask, asked.current || paths.every((p) => answers.has(p)) ? 0 : 1000);
-    return () => { on = false; clearTimeout(wait); };
+    const soon = setTimeout(ask, asked.current || paths.every((p) => answers.has(p)) ? 0 : wait);
+    return () => { on = false; clearTimeout(soon); };
   }, [String(paths), turn]);
   return { got, retry: () => { set({}); again((n) => n + 1); } };
 }
@@ -104,8 +123,9 @@ async function load<K extends keyof Api>(path: K, ask: Ask<K>): Promise<Api[K]> 
 }
 /** 목록과 필터, 옆에 펼친 표가 같은 조건을 함께 물어도 한 번만 셈해요. */
 const asking = new Map<string, Promise<void>>();
+const fresh = (key: string) => { const kept = recall(key); return !!kept && Date.now() - kept.at <= KEEP; };
 function askOnce<K extends keyof Api>(key: string, path: K, ask: Ask<K>) {
-  if (!asking.has(key)) asking.set(key, load(path, ask).then((data) => { cache.set(key, { at: Date.now(), data }); }).finally(() => asking.delete(key)));
+  if (!asking.has(key)) asking.set(key, load(path, ask).then((data) => remember(key, data)).finally(() => asking.delete(key)));
   return asking.get(key)!;
 }
 
@@ -114,8 +134,7 @@ export function useApi<K extends keyof Api>(path: K, ask: Ask<K>) {
   const key = `${path}?${params(ask)}`;
   const [, redraw] = useState(0);
   const [failed, setFailed] = useState('');
-  const kept = cache.get(key);
-  const old = !kept || Date.now() - kept.at > KEEP;
+  const kept = cache.get(key), old = !fresh(key);
   useEffect(() => {
     if (!old || failed === key) return;
     let on = true;
@@ -123,4 +142,29 @@ export function useApi<K extends keyof Api>(path: K, ask: Ask<K>) {
     return () => { on = false; };
   }, [key, failed, old]);
   return { data: kept?.data as Api[K] | undefined, failed: !kept && failed === key, retry: () => setFailed('') };
+}
+/** 여러 조건을 한꺼번에 물어요. 아직 받지 못한 조건은 undefined예요. */
+export function useMany<K extends 'search' | 'overview'>(path: K, list: Query[]) {
+  const keys = list.map((q) => `${path}?${params(q)}`), [, redraw] = useState(0);
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      for (const [i, q] of list.entries()) {
+        if (fresh(keys[i])) continue;
+        // 한꺼번에 셈하면 느린 휴대폰에서 화면이 멈춰서, 하나마다 쉬어 가요.
+        await new Promise((next) => setTimeout(next));
+        if (!on) return;
+        await askOnce(keys[i], path, q as Ask<K>).catch(() => {});
+        if (on) redraw((n) => n + 1);
+      }
+    })();
+    return () => { on = false; };
+  }, [String(keys)]);
+  return keys.map((k) => recall(k)?.data as Api[K] | undefined);
+}
+/** 조건에 맞는 표를 한 번만 물어요. 조건을 저장할 때 그때의 값을 함께 남기려고 써요. */
+export async function find(q: Query) {
+  const key = `search?${params(q)}`;
+  if (!fresh(key)) await askOnce(key, 'search', q);
+  return (cache.get(key)!.data as SearchResponse).hits;
 }

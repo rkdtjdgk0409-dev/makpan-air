@@ -3,7 +3,7 @@ import type { CityDeal, Hit, Query } from '../shared/types.ts';
 import { CITIES, citiesIn, DOMESTIC_ONLY, ORIGINS, POPULAR } from '../shared/places.ts';
 import { addDays, diffDays, short } from '../shared/dates.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { airlines, applyFilter, NO_FILTER, STAYS, TIMES, type Filter, type List } from './filter.ts';
+import { airlines, applyFilter, bagIn, NO_FILTER, STAYS, TIMES, type Filter, type List } from './filter.ts';
 import { priceRange } from './budget.ts';
 import { man, passengerLabel } from './format.ts';
 import { useApi } from './api.ts';
@@ -223,6 +223,7 @@ export function Filters({ q, patch, f, set, hits }: { q: Query; patch: (p: Parti
       {group('떠나는 요일', 'dow', [...'월화수목금토일'].map((d) => [d, d]))}
       {hits.some((h) => h.stayDays) && group('여행 일수', 'stay', STAYS.map(([k, l]) => [k, l]), hits.some((h) => !h.stayDays) ? '일수를 고르면 며칠 일정인지 알려 주는 표만 나와요' : undefined)}
       {hits.some((h) => h.out?.dep) && group('가는 편 출발 시간', 'time', TIMES.map(([k, l]) => [k, l]), hits.some((h) => !h.out?.dep) ? '시간을 고르면 비행 시각을 알려 주는 표만 나와요' : undefined)}
+      {(f.bag.length > 0 || hits.some(bagIn)) && group('부치는 짐', 'bag', [['in', '값에 포함된 표만']], '짐 값을 미리 알려 주는 곳은 Kiwi.com뿐이라, 다른 곳의 표는 따로 모아 둬요')}
       {group('파는 곳', 'source', uniq([...hits.map((h) => h.source), ...f.source]).map((s) => [s, SOURCES[s as Hit['source']]?.name ?? s]))}
       {group('항공사', 'airline', uniq([...hits.flatMap(airlines), ...f.airline]).map((a) => [a, a]))}
     </>
@@ -237,7 +238,7 @@ export function FilterSheet({ q: asked, value, done }: { q: Query; value: Filter
   return (
     <>
       <div className="body"><Filters q={q} patch={(p) => setQ({ ...q, ...p })} f={f} set={setF} hits={kept.current} /></div>
-      <footer className="two"><button className="btn sub" onClick={() => { setF(NO_FILTER); setQ({ ...q, directOnly: false, sureOnly: false, cheaperOnly: false, bulkOnly: false, leave: undefined }); }}>초기화</button><button className="btn wide" onClick={() => done(f, q)}>표 {n.toLocaleString('ko-KR')}개 보기</button></footer>
+      <footer className="two"><button className="btn sub" onClick={() => { setF(NO_FILTER); setQ({ ...q, directOnly: false, sureOnly: false, cheaperOnly: false, bulkOnly: false, leave: undefined, by: undefined }); }}>초기화</button><button className="btn wide" onClick={() => done(f, q)}>표 {n.toLocaleString('ko-KR')}개 보기</button></footer>
     </>
   );
 }

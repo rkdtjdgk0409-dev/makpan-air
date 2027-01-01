@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { overview } from '../shared/search.ts';
 import type { Deal, Query } from '../shared/types.ts';
-import { showcase } from '../src/budget.ts';
+import { pool, showcase, startBudget } from '../src/budget.ts';
 import { shifts } from '../src/daily.ts';
 import { applyFilter, NO_FILTER } from '../src/filter.ts';
-import { reach } from '../src/reach.ts';
+import { eased, heroOf, raise, reach } from '../src/reach.ts';
 import { relax } from '../src/relax.ts';
 import { plainQuery } from '../src/view.ts';
 
@@ -29,6 +29,24 @@ test('첫 화면은 땡처리와 일반 항공권을 따로 세고, 두 종류�
   assert.deepEqual(at({ bulkOnly: true }, 28), { total: 0, bulk: 0, normal: 2, abroad: 1, home: 1, untimed: 0 });
   // 연차로 찾으면 비행 시각을 몰라서 뺀 표를 예산 안에서만 세요.
   assert.deepEqual(reach(overview([...l, regular('FUK', 200000, night)], q({ leave: 1 }), today, []), 30), { total: 1, bulk: 0, normal: 1, abroad: 1, home: 0, untimed: 4 });
+});
+test('첫 화면은 땡처리가 없으면 일반 항공권을 알려 주고, 땡처리만 보기로 했으면 끄기 전까지 그대로 둔다', () => {
+  const l = [deal('DAD', 400000), regular('TPE', 280500), regular('PVG', 246907)];
+  const at = (o: Partial<Query>, budget: number, all = l) => heroOf(overview(all, q(o), today, []), budget);
+  assert.deepEqual([at({}, 50), at({}, 30), at({}, 20), at({}, 30, [])], ['all', 'normal', 'low', 'none']);
+  assert.deepEqual([at({ bulkOnly: true }, 50), at({ bulkOnly: true }, 30), at({ bulkOnly: true }, 20), at({ bulkOnly: true }, 30, l.slice(1)), at({ bulkOnly: true }, 30, [])], ['all', 'wait', 'low', 'wait', 'none']);
+  // 막대는 땡처리만 볼 때 땡처리가 하나도 없어도 일반 항공권의 값으로 움직여요.
+  assert.deepEqual(pool(overview(l.slice(1), q({ bulkOnly: true }), today, [])).map((c) => c.city), ['상하이', '타이베이']);
+});
+test('처음 놓는 예산은 땡처리로 여섯 곳 이상 갈 수 있으면 땡처리로, 아니면 모든 표로 정한다', () => {
+  const six = ['KIX', 'FUK', 'NRT', 'DAD', 'BKK', 'CEB'], cheap = six.map((to) => regular(to, 150000)), info = (l: Deal[]) => overview(l, q(), today, []);
+  assert.deepEqual([startBudget(info([...six.map((to) => deal(to, 340000)), ...cheap])), startBudget(info([deal('KIX', 340000), ...cheap])), startBudget(info([]))], [34, 15, 0]);
+});
+test('땡처리가 없을 때 첫 화면은 조건 하나만 바꾼 검색과, 예산을 얼마나 올리면 되는지 알려 준다', () => {
+  assert.deepEqual(eased(q({ leave: 1, directOnly: true }), today).map((e) => [e.label, e.q.leave, e.q.directOnly, e.q.end]), [['연차 조건 풀기', undefined, true, '2027-01-31'], ['직항 조건 풀기', 1, false, '2027-01-31'], ['기간을 60일로 넓히기', 1, true, '2027-03-02']]);
+  assert.deepEqual(eased(q({ end: '2027-03-02' }), today), []);
+  const { bulk } = overview([deal('DAD', 341000), deal('CEB', 348000), deal('KIX', 290000, { confirmed: false }), deal('BKK', 500000)], q(), today, []);
+  assert.deepEqual([raise(bulk, 20), raise(bulk.slice(1), 30), raise(bulk, 30), raise([], 30)], [{ budget: 29, cities: 1, over: 90000 }, { budget: 35, cities: 2, over: 41000 }, undefined, undefined]);
 });
 test('첫 화면의 그림은 출발이 정해진 땡처리, 일반 항공권, 미확정 순서로 붙인다', () => {
   const l = [regular('TPE', 290000), deal('DAD', 280000), deal('CEB', 285000, { confirmed: false }), regular('PVG', 246907), deal('KIX', 200000)];

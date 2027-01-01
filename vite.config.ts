@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { FIRST_HTML } from './src/about.ts';
 import { cityFiles } from './src/landing.ts';
+import { todayKST } from './shared/dates.ts';
 
 /** 올려 둔 웹사이트 주소. 주소가 바뀌면 여기만 고쳐요. */
 const SITE = 'https://makpan-air.makpanhub.workers.dev/';
@@ -53,6 +54,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'preview' ? [viteSingleFile()] : mode === 'web' ? [website] : [])],
   publicDir: mode === 'web' && 'web',
   build: mode === 'preview' ? { outDir: 'dist-preview' } : { outDir: mode === 'web' ? 'dist-web' : 'dist', assetsInlineLimit: 0 },
-  define: { __SITE__: JSON.stringify(SITE), __KAKAO__: JSON.stringify(mode === 'web' ? kakao : '') },
+  define: { __SITE__: JSON.stringify(SITE), __KAKAO__: JSON.stringify(mode === 'web' ? kakao : ''), __VER__: JSON.stringify(todayKST().slice(2).replaceAll('-', '')) },
   server: { proxy: { '/api': 'http://localhost:8787' } },
 }));

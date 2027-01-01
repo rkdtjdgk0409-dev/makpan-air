@@ -2,13 +2,14 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import type { CityDeal, Hit, Query, RegularFare } from '../shared/types.ts';
 import { CITIES, cityIn, cityOf, fromLabel, toLabel } from '../shared/places.ts';
 import { addDays, short, weekday } from '../shared/dates.ts';
-import { compareLinks, grouped, isBulk, leading, regularTrip } from '../shared/search.ts';
+import { compareLinks, isBulk, regularTrip } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { useApi } from './api.ts';
-import { dayPrices, shiftDay } from './daily.ts';
-import { applyFilter, conditions, sorted, type Condition } from './filter.ts';
-import { condLine, dateLabel, man, outdated, passengerLabel, together, won } from './format.ts';
+import { useApi, useMany } from './api.ts';
+import { dayPrices, shiftDay, shifts } from './daily.ts';
+import { applyFilter, bagIn, conditions, type Condition } from './filter.ts';
+import { condLine, dateLabel, man, outdated, passengerLabel, pickDay, together, won } from './format.ts';
 import { Links } from './Links.tsx';
+import { listOf } from './list.ts';
 import { Loosen } from './Loosen.tsx';
 import type { Relaxed } from './relax.ts';
 import { CityRow, DealRow, Failed, FEES, Tools } from './Row.tsx';
@@ -76,49 +77,44 @@ const Fold = ({ open, set, children }: { open: boolean; set: () => void; childre
   <button className={open ? 'fold open' : 'fold'} aria-expanded={open} onClick={set}>{children}<Icon name="down" size={18} /></button>
 );
 
+/** 숙소까지 더한 값을 셈할 수 있는 표. 떠나는 것이 정해졌고 현지에 내리고 떠나는 시각을 알아야 해요. */
+const planned = (h: Hit) => h.confirmed !== false && h.trip === 'round' && !pickDay(h) && !!h.out?.arr && !!h.back?.dep;
+/** 도시는 이만큼 먼저 보여 줘요. */
+const FEW = 10;
+
 interface Props {
   view: ResultsView; today: string;
   /** 목록 옆에 고른 표를 펼쳐 두는 넓은 화면인지 */
   wide: boolean; change: (p: Partial<ResultsView>, toTop?: boolean) => void; edit: () => void;
-  openFilter: () => void; drill: (city: string) => void; show: (h: Hit, regular: RegularFare[]) => void; compare: (l: Hit[]) => void;
+  openFilter: () => void;
+  /** 도시 하나의 표 보기. 보던 종류(tab)와, 예산이 넘는 곳이면 펼친 상태(over)를 함께 넘겨요. */
+  drill: (city: string, more: Partial<ResultsView>) => void;
+  show: (h: Hit, regular: RegularFare[]) => void; compare: (l: Hit[]) => void;
   kept: boolean; keep: () => void;
 }
 
 export function Results({ view, today, wide, change, edit, openFilter, drill, show, compare, kept, keep }: Props) {
-  const { q, filter, sort, shown, tab, over, moved, peek } = view;
-  const { data, failed, retry } = useApi('search', q), { chosen } = useContext(Tools);
-  const [said, setSaid] = useState<string>();
-  const [rest, setRest] = useState(false);
-  const city = cityIn(q.to), cap = filter.maxPrice || Infinity, budget = `${filter.maxPrice / 10000}만원`;
-  // 예산을 넘는 표는 숨기지 않고 아래에 접어 둬요. 그래서 예산만 빼고 걸러요.
-  const all = useMemo(() => sorted(applyFilter(data?.hits ?? [], { ...filter, maxPrice: 0 }), sort), [data, filter, sort]);
-  const near = useMemo(() => all.filter((h) => h.price <= cap), [all, cap]);
-  const bulk = near.filter(isBulk), normal = near.length - bulk.length;
-  const kind = tab ?? (bulk.length || !normal ? 'bulk' : 'normal'), mine = (h: Hit) => isBulk(h) === (kind === 'bulk');
-  const groups = !city && view.grouped;
-  const rows = near.filter(mine), beyond = all.filter((h) => h.price > cap && mine(h));
+  const { q, filter, sort, shown, over, moved } = view;
+  const { data, failed, retry } = useApi('search', q), { chosen, total, setTotal } = useContext(Tools);
+  const [said, setSaid] = useState<string>(), [told, tell] = useState(false), [aside, setAside] = useState<'untimed' | 'bag'>();
+  const city = cityIn(q.to), cap = filter.maxPrice || Infinity, budget = `${filter.maxPrice / 10000}만원`, people = q.adult + q.child;
+  const { all, near, count, kind, rows, beyond, cities, far, lead } = useMemo(() => listOf(view, data?.hits), [view, data]);
+  const mine = (h: Hit) => isBulk(h) === (kind === 'bulk'), here = useMemo(() => new Set(near.map((h) => cityOf(h.to))), [near]), found = cities ? here.size : near.length, unit = cities ? '곳' : '개';
   const daily = useMemo(() => (city ? applyFilter(data?.hits ?? [], { ...filter, day: '', maxPrice: 0 }).filter(mine) : []), [data, filter, city, kind]);
-  const cities = useMemo(() => {
-    if (!groups) return;
-    // 첫 화면과 같은 기준으로 세어서, 눌러서 온 숫자와 같은 수가 나와요.
-    const first = grouped(leading(near).hits), seen = new Set(first.map((c) => c.city));
-    const others = grouped(near).filter((c) => !seen.has(c.city));
-    for (const c of others) seen.add(c.city);
-    return { first, others, beyond: grouped(all).filter((c) => !seen.has(c.city)) };
-  }, [groups, near, all]);
 
-  // 기간을 넓히면 예산 안의 표가 얼마나 더 나오는지
-  const far = addDays(today, 60), wider: Query = { ...q, dateMode: 'within', start: today, end: far }, narrow = q.end < far;
-  const later = useApi('search', narrow ? wider : q).data;
+  // 순위에 넣지 못한 표. 비행 시각을 몰라서 연차를 셀 수 없거나, 부치는 짐 값을 몰라서 더 낼 돈을 알 수 없어요.
+  const untimed = useMemo(() => applyFilter(data?.untimed ?? [], filter).filter(mine), [data, filter, kind]);
+  const unbagged = useMemo(() => (filter.bag.length ? applyFilter(data?.hits ?? [], { ...filter, bag: [] }).filter((h) => mine(h) && bagIn(h) === undefined) : []), [data, filter, kind]);
+
+  // 기간을 넓히거나 하루 옮기면 예산 안의 표가 얼마나 더 나오는지
+  const wider: Query = { ...q, dateMode: 'within', start: today, end: addDays(today, 60) }, narrow = q.end < wider.end, near1 = cities ? shifts(q, today) : [];
+  const [later, ...others] = useMany('search', [narrow ? wider : q, ...near1.map((s) => s.q)]);
   const more = useMemo(() => {
     if (!narrow || !later) return 0;
     const l = applyFilter(later.hits, { ...filter, day: '' });
-    return cities ? grouped(leading(l).hits).length - cities.first.length : l.filter(mine).length - rows.length;
-  }, [narrow, later, filter, cities, rows.length, kind]);
-
-  // 넓은 화면에서는 맨 위 표를 옆에 먼저 펼쳐요. 보던 표가 조건을 바꿔서 빠졌을 때도 그래요.
-  const lead = groups || !data ? undefined : peek && all.some((h) => h.id === peek.id) ? peek : rows[0];
-  useEffect(() => { if (wide && data && lead?.id !== peek?.id) change({ peek: lead }); }, [wide, !!data, lead?.id, peek?.id]);
+    return cities ? new Set(l.map((h) => cityOf(h.to))).size - found : l.filter(mine).length - rows.length;
+  }, [narrow, later, filter, found, rows.length, kind]);
+  const fresh = near1.map((s, i) => ({ ...s, n: others[i] ? new Set(applyFilter(others[i]!.hits, filter).map((h) => cityOf(h.to)).filter((c) => !here.has(c))).size : 0 })).filter((s) => s.n);
 
   const chips = conditions(q, filter), old = outdated(near[0]?.collectedAt);
   const trip = q.trip === 'round' ? '왕복' : '편도', exact = q.dateMode === 'exact';
@@ -130,14 +126,17 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
   };
 
   const key = toUrl({ ...newResults(q), filter });
+  useEffect(() => tell(false), [key]);
   useEffect(() => {
-    if (data) track('search', { budget: filter.maxPrice, from: q.from, to: q.to, people: q.adult + q.child, days: `${q.start}~${q.end}`, special: bulk.length, normal, all: all.length }, 'impression');
+    if (data) track('search', { budget: filter.maxPrice, from: q.from, to: q.to, people, leave: q.leave, by: q.by, days: `${q.start}~${q.end}`, special: count.bulk, normal: count.normal, all: all.length, zero: !near.length }, 'impression');
   }, [key, !!data]);
 
-  const row = (h: Hit, best: boolean) => <li key={h.id}><DealRow h={h} from={q.from} exact={exact} best={best} mixed={!city} on={wide && peek?.id === h.id} open={() => { track('open_deal', { source: h.source, in_budget: h.price <= cap, special: isBulk(h) }); show(h, data!.regular); }} /></li>;
-  const cityList = (l: CityDeal[], tagged = false) => <ul className="rows">{l.map((c) => <li key={c.city}><CityRow c={c} count from={sort === 'price'} best={tagged && c.price === Math.min(...l.map((x) => x.price))} open={() => drill(c.city)} /></li>)}</ul>;
-  const low = Math.min(...rows.map((h) => h.price)), cheapest = Math.min(...all.map((h) => h.price));
-  const word = kind === 'bulk' ? '땡처리' : '일반 항공권', count = cities ? cities.first.length : near.length;
+  const low = Math.min(...rows.map((h) => h.price)), cheapest = Math.min(...all.map((h) => h.price)), word = kind === 'bulk' ? '땡처리' : '일반 항공권';
+  const row = (h: Hit) => <li key={h.id}><DealRow h={h} from={q.from} people={people} exact={exact} best={h.price === low} mixed={!city} on={wide && lead?.id === h.id} open={() => show(h, data!.regular)} /></li>;
+  const cityList = (l: CityDeal[], out?: boolean) => <ul className="rows">{l.map((c) => <li key={c.city}><CityRow c={c} people={people} from={sort === 'price'} best={!out && c.price === low} open={() => drill(c.city, { tab: kind === 'normal' ? 'normal' : undefined, over: out })} /></li>)}</ul>;
+  const plans = (cities ? cities.map((c) => c.low) : rows).filter(planned).slice(0, 3);
+  const save = <button className={near.length ? 'chip' : 'btn sub wide'} aria-pressed={kept} onClick={() => { tell(!kept); keep(); }}><Icon name="save" size={18} />{kept ? '저장한 조건' : near.length ? '조건 저장' : '이 조건 저장하기'}</button>;
+  const keeping = told && kept && <p className="saying" role="status">저장했어요. 다음에 열면 새로 나온 표와 값이 내린 표, 사라진 표를 알려 드려요.</p>;
 
   return (
     <main className="results" tabIndex={-1}>
@@ -147,55 +146,59 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
         <p>{condLine(q, true)}</p>
         {moved && <p className="moved" role="status">링크의 날짜가 지나서 오늘부터 30일로 찾았어요</p>}
       </header>
-      <div className="chips" role="group" aria-label="고른 조건과 정렬">
-        {chips.slice(0, 4).map((c) => <button key={c.label} className="chip" aria-pressed onClick={() => off(c)} aria-label={`${c.label} 조건 지우기`}>{c.label}<Icon name="x" size={14} /></button>)}
+      <div className="chips" role="group" aria-label="저장, 필터, 정렬">
+        {(near.length > 0 || !data) && save}
         {!wide && <button className="chip" disabled={!data} onClick={openFilter}>필터{chips.length > 0 && ` ${chips.length}`}</button>}
         <select className="chip" name="sort" aria-label="정렬" value={sort} onChange={(e) => { const s = e.target.value as Sort; change({ sort: s, shown: FIRST, ...((s === 'leave' || s === 'new') && { grouped: false }) }, true); }}>
           {Object.entries(SORTS).filter(([k]) => k !== 'leave' || q.trip === 'round').map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
       </div>
+      {near.length > 0 && keeping}
+      {chips.length > 0 && <div className="conds" role="group" aria-label="고른 조건">{chips.map((c) => <button key={c.label} className="chip" aria-pressed onClick={() => off(c)} aria-label={`${c.label} 조건 지우기`}>{c.label}<Icon name="x" size={14} /></button>)}</div>}
 
-      <p className="hide" role="status">{failed ? '' : !data ? '항공권을 찾고 있어요…' : cities ? `${count}곳을 찾았어요` : `표 ${count}개를 찾았어요`}</p>
+      <p className="hide" role="status">{failed ? '' : !data ? '항공권을 찾고 있어요…' : cities ? `${found}곳을 찾았어요` : `표 ${found}개를 찾았어요`}</p>
       {failed ? <Failed retry={retry} /> : !data ? (
         <div aria-hidden="true"><div className="head"><div className="ghost line" /></div><div className="rows">{Array.from({ length: 5 }, (_, i) => <div className="row" key={i}><div className="ghost line" /></div>)}</div></div>
       ) : <>
         <div className="head">
-          <h2>{!count ? all.length ? `${budget} 안에는 표가 없어요` : `이 조건에는 ${city ? `${city} ` : ''}표가 없어요` : `${cap < Infinity ? `${budget} 안에 ` : ''}${cities ? `${count}곳` : `${count.toLocaleString('ko-KR')}개`}`}</h2>
-          {!count && all.length > 0 && <p>1인당 {man(cheapest - cap)}을 올리면 {together(q)} 갈 수 있어요. 가장 싼 표가 {won(cheapest)}이에요.</p>}
-          {count > 0 && <p>1인 {trip} · {FEES}</p>}
+          <h2>{!found ? all.length ? `${budget} 안에는 표가 없어요` : `이 조건에는 ${city ? `${city} ` : ''}표가 없어요` : `${cap < Infinity ? `${budget} 안에 ` : ''}${cities ? `${found}곳` : `${found.toLocaleString('ko-KR')}개`}`}</h2>
+          {!city && all.length > 0 && <button className="link" onClick={() => change({ grouped: !cities, shown: FIRST, ...(!cities && (sort === 'leave' || sort === 'new') && { sort: 'price' as Sort }) }, true)}>{cities ? '표로 펼쳐 보기' : '도시별로 보기'}</button>}
+          {!found && all.length > 0 && <p>1인당 {man(cheapest - cap)}을 올리면 {together(q)} 갈 수 있어요. 가장 싼 표가 {won(cheapest)}이에요.</p>}
+          {found > 0 && <p className={people > 1 ? 'fees' : undefined}>{total && people > 1 ? `${people}명 ${trip} 합계` : `1인 ${trip}`} · {FEES}</p>}
+          {found > 0 && people > 1 && <button className="link" onClick={() => setTotal(!total)}>{total ? '1인 값으로 보기' : `${people}명 합계로 보기`}</button>}
           {old && <p>{old}</p>}
-          {!city && <button className="link" onClick={() => change({ grouped: !groups, shown: FIRST, ...(!groups && (sort === 'leave' || sort === 'new') && { sort: 'price' as Sort }) }, true)}>{groups ? '표로 펼쳐 보기' : '도시별로 보기'}</button>}
         </div>
-        {!cities && near.length > 0 && (
-          <div className="kinds" role="group" aria-label="표 종류">
-            {([['bulk', '땡처리', bulk.length], ['normal', '일반', normal]] as const).map(([k, name, n]) => <button key={k} aria-pressed={kind === k} disabled={!n} onClick={() => change({ tab: k === 'normal' ? k : undefined, shown: FIRST, over: undefined })}>{name} {n.toLocaleString('ko-KR')}</button>)}
-          </div>
-        )}
-        {!count && <div className="empty"><Loosen q={q} filter={filter} today={today} go={loosen} />{city && !all.length && <OtherSites city={city} q={q} today={today} />}</div>}
+        {near.length > 0 && <div className="kinds" role="group" aria-label="표 종류">
+          {!q.bulkOnly && !q.cheaperOnly && ([['bulk', '땡처리'], ['normal', '일반']] as const).map(([k, name]) => <button key={k} aria-pressed={kind === k} disabled={!count[k]} onClick={() => change({ tab: k === 'normal' ? k : undefined, shown: FIRST, over: undefined })}>{name} {count[k].toLocaleString('ko-KR')}{unit}</button>)}
+          {plans.length > 1 && !chosen.length && <button className="link" onClick={() => compare(plans)}>숙소 합쳐 비교<Icon name="next" size={16} /></button>}
+        </div>}
+        {near.length > 0 && !count.bulk && !q.bulkOnly && <p className="saying">지금 조건에 맞는 땡처리는 없어서 일반 항공권을 보여 드려요.</p>}
+        {!found && <div className="empty">{save}{keeping}<Loosen q={q} filter={filter} today={today} go={loosen} />{city && !all.length && <OtherSites city={city} q={q} today={today} />}</div>}
 
         {cities ? <>
-          {cityList(cities.first, true)}
-          {cities.others.length > 0 && <Fold open={rest} set={() => setRest(!rest)}>일반 항공권으로 갈 수 있는 곳 {cities.others.length}곳</Fold>}
-          {rest && cityList(cities.others)}
-          {cities.beyond.length > 0 && <Fold open={!!over} set={() => change({ over: !over })}>{budget}이 넘는 곳 {cities.beyond.length}곳</Fold>}
-          {over && cityList(cities.beyond)}
+          {cityList(shown > FIRST ? cities : cities.slice(0, FEW))}
+          {cities.length > FEW && shown === FIRST && <button className="more" onClick={() => change({ shown: PAGE })}>나머지 {cities.length - FEW}곳 보기</button>}
         </> : <>
-          <ul className="rows">{rows.slice(0, shown).map((h) => row(h, h.price === low))}</ul>
+          <ul className="rows">{rows.slice(0, shown).map(row)}</ul>
           {rows.length > shown && <button className="more" onClick={() => change({ shown: shown + PAGE })}>나머지 {word} {(rows.length - shown).toLocaleString('ko-KR')}개{rows.length - shown > PAGE && ` 중 ${PAGE}개`} 보기</button>}
-          {rows.length > 1 && !chosen.length && <div className="pair"><button className="btn wide" onClick={() => compare(rows.slice(0, 2))}>위 두 항공편 비교하기</button></div>}
         </>}
         {city && <DayPrices word={word} hits={daily} day={filter.day} pick={(day) => change({ filter: { ...filter, day }, shown: FIRST, moved: undefined })} />}
-        {more > 0 && <div className="pair"><button className="soft" onClick={() => change({ q: wider, filter: { ...filter, day: '' }, moved: undefined, shown: FIRST }, true)}>기간을 60일로 넓히면 {more.toLocaleString('ko-KR')}{cities ? '곳' : '개'} 더 있어요<Icon name="next" size={18} /></button></div>}
-        {!cities && beyond.length > 0 && <>
-          <Fold open={!!over} set={() => change({ over: !over })}>{budget}이 넘는 {word} {beyond.length.toLocaleString('ko-KR')}개</Fold>
-          {over && <ul className="rows">{beyond.slice(0, PAGE).map((h) => row(h, false))}</ul>}
+        {(more > 0 || fresh.length > 0) && <div className="pair">
+          {fresh.map((s) => <button key={s.by} className="soft" onClick={() => change({ q: s.q, moved: undefined, shown: FIRST }, true)}>하루 {s.by < 0 ? '앞당기면' : '늦추면'} 새로 {s.n}곳에 갈 수 있어요<Icon name="next" size={18} /></button>)}
+          {more > 0 && <button className="soft" onClick={() => change({ q: wider, filter: { ...filter, day: '' }, moved: undefined, shown: FIRST }, true)}>기간을 60일로 넓히면 {more.toLocaleString('ko-KR')}{unit} 더 있어요<Icon name="next" size={18} /></button>}
+        </div>}
+        {(cities ? far : beyond).length > 0 && <>
+          <Fold open={!!over} set={() => change({ over: !over })}>{budget}이 넘는 {cities ? `곳 ${far.length}곳` : `${word} ${beyond.length.toLocaleString('ko-KR')}개`}</Fold>
+          {over && (cities ? cityList(far, true) : <ul className="rows">{beyond.slice(0, PAGE).map(row)}</ul>)}
         </>}
+        {([['bag', unbagged, '부치는 짐 값을 알 수 없는 표', '짐 값을 더 내면 순위가 바뀔 수 있어서 따로 모았어요. 판매처에서 짐 값을 확인하세요.'], ['untimed', untimed, '시간 미확인으로 제외한 표', `비행 시각을 몰라서 ${q.leave !== undefined ? '연차를 셀' : '돌아오는 시각을 맞출'} 수 없는 표예요. 판매처에서 시각을 확인하세요.`]] as const).map(([k, l, name, why]) => l.length > 0 && (
+          <div key={k}>
+            <Fold open={aside === k} set={() => setAside(aside === k ? undefined : k)}>{name} {l.length.toLocaleString('ko-KR')}개</Fold>
+            {aside === k && <><p className="saying">{why}{l.length > PAGE && ` 싼 것부터 ${PAGE}개만 보여 드려요.`}</p><ul className="rows">{l.slice(0, PAGE).map(row)}</ul></>}
+          </div>
+        ))}
 
-        <section className="keep">
-          <h3>이 조건으로 다시 찾기</h3>
-          <p>{kept ? '저장해 뒀어요. 다음에 열면 새로 나온 표를 세어 드려요.' : '표는 금방 마감돼요. 조건을 저장하면 다음에 열 때 새로 나온 표부터 볼 수 있어요.'}</p>
-          <div><button className="btn sub" aria-pressed={kept} onClick={keep}><Icon name="save" />{kept ? '조건을 저장했어요' : '조건 저장'}</button><button className="btn sub" onClick={share}><Icon name="send" />{said ?? '링크 보내기'}</button></div>
-        </section>
+        <section className="keep"><button className="btn sub wide" onClick={share}><Icon name="send" />{said ?? '이 목록 보내기'}</button></section>
         <Elsewhere />
       </>}
     </main>

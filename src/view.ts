@@ -5,7 +5,7 @@ import { weekendOf } from '../shared/leave.ts';
 import { parseQuery, toParams } from '../shared/query.ts';
 import { LISTS, NO_FILTER, type Filter } from './filter.ts';
 
-export const SORTS = { price: '가격 낮은순', save: '참고가보다 많이 싼순', leave: '연차 적은순', soon: '출발 빠른순', new: '새로 나온순' };
+export const SORTS = { price: '가격 낮은순', save: '참고가보다 싼순', leave: '연차 적은순', soon: '출발 빠른순', new: '새로 나온순' };
 export type Sort = keyof typeof SORTS;
 /** 검색 결과 화면 하나의 상태. 방문 기록마다 따로 두어서 뒤로 가도 정렬과 필터가 남아 있어요. */
 export interface ResultsView {
@@ -77,6 +77,8 @@ export interface CompareView {
   name: 'compare'; ids: string[]; q: Query;
   /** 항공과 숙소를 합친 모두의 총예산(원) */
   cap?: number;
+  /** 표를 찾을 때의 1인 항공권 예산(원). 마감된 표 대신 볼 것을 찾을 때 써요. */
+  max?: number;
   /** 부치는 짐이 꼭 필요한지 */
   bag?: true;
   /** 동행에게 골라 달라고 보낸 링크로 열었는지 */
@@ -85,16 +87,16 @@ export interface CompareView {
   pick?: string;
 }
 /** 견준 표를 함께 여는 주소 */
-export function compareUrl({ ids, q, cap, bag, ask, pick }: Omit<CompareView, 'name'>) {
+export function compareUrl({ ids, q, cap, max, bag, ask, pick }: Omit<CompareView, 'name'>) {
   const p = new URLSearchParams(ids.map((id) => ['compare', id]));
-  for (const [k, v] of Object.entries({ total: cap, bag: bag && 'in', ask: ask && '1', pick })) if (v) p.set(k, String(v));
+  for (const [k, v] of Object.entries({ total: cap, max, bag: bag && 'in', ask: ask && '1', pick })) if (v) p.set(k, String(v));
   return `?${p}&${toParams(q)}`;
 }
 export function compareFrom(p: URLSearchParams, today: string): CompareView | undefined {
-  const ids = p.getAll('compare').slice(0, MAX_COMPARE), cap = Number(p.get('total')), pick = p.get('pick') ?? '';
+  const ids = p.getAll('compare').slice(0, MAX_COMPARE), cap = Number(p.get('total')), pick = p.get('pick') ?? '', list = fromUrl(p, today), max = list?.filter.maxPrice;
   return ids.length ? {
-    name: 'compare', ids, q: fromUrl(p, today)?.q ?? plainQuery(today),
-    ...(cap > 0 && cap < 1e9 && { cap }), ...(p.get('bag') === 'in' && { bag: true as const }), ...(p.get('ask') === '1' && { ask: true as const }), ...(ids.includes(pick) && { pick }),
+    name: 'compare', ids, q: list?.q ?? plainQuery(today),
+    ...(cap > 0 && cap < 1e9 && { cap }), ...(max && { max }), ...(p.get('bag') === 'in' && { bag: true as const }), ...(p.get('ask') === '1' && { ask: true as const }), ...(ids.includes(pick) && { pick }),
   } : undefined;
 }
 type Need = Pick<Query, 'leave' | 'by'>;

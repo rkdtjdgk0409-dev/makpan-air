@@ -15,7 +15,7 @@ export function shelves(all: Hit[], cap: number, today: string, last?: string): 
   };
   const list: Shelf[] = [
     // 고른 기간 밖에서도 파는 표는 적힌 값이 다른 날의 값일 수 있어서 빼요.
-    { sort: 'save', name: '많이 싼 표', hits: five(ok.filter((h) => isCheaper(h) && h.last === h.departTo).sort(bySaving)) },
+    { sort: 'save', name: '땡처리 특가', hits: five(ok.filter((h) => isCheaper(h) && h.last === h.departTo).sort(bySaving)) },
     { sort: 'soon', name: '2주 안에 떠나는 표', hits: five(ok.filter((h) => diffDays(today, h.departTo) <= 14)).sort((a, b) => a.depart.localeCompare(b.depart) || a.price - b.price) },
     { sort: 'new', name: '새로 나온 표', hits: last ? five(newOnes(ok, last)) : [] },
   ];

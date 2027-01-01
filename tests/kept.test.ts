@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, search } from '../shared/search.ts';
 import type { Deal, Query } from '../shared/types.ts';
-import { condOf, glance, loadConds, loadPicks, newsOf, seeCond, seePicks, toggleCond, togglePick } from '../src/kept.ts';
+import { condOf, glance, loadConds, loadPicks, mergeNews, newsOf, newsText, pickNews, seeConds, seePicks, toggleCond, togglePick, type Kept } from '../src/kept.ts';
 import { newResults, plainQuery } from '../src/view.ts';
 
 const today = '2027-01-01';
@@ -18,15 +18,15 @@ test('저장한 조건은 지난번에 본 표와 견줘, 새 표와 내린 표,
   const now = hits(deal('그대로', 250000), deal('내린', 260000), deal('오른', 210000), deal('예산 넘음', 320000), deal('새로', 270000, { since: '2027-01-01T05:00:00Z' }), deal('비싼 새 표', 310000, { since: '2027-01-01T05:00:00Z' }), deal('전부터', 275000, { since: '2026-12-30T00:00:00Z' }));
   const n = newsOf(now, { seen: '2027-01-01T01:00:00Z', was }, 300000, '2027-01-02'), ids = (l: { h: { id: string }; was: number }[]) => l.map((x) => [x.h.id, x.was]);
   // 예산을 넘는 표는 새로 나왔거나 내렸다고 알리지 않아요. 떠나는 날이 지난 표는 마감으로 세지 않아요.
-  assert.deepEqual([n.fresh.map((h) => h.id), ids(n.down), ids(n.up), n.gone], [['새로'], [['내린', 280000]], [['오른', 200000], ['예산 넘음', 290000]], 1]);
+  assert.deepEqual([n.fresh.map((h) => h.id), ids(n.down), ids(n.up), n.gone], [['새로'], [['내린', 280000]], [['오른', 200000], ['예산 넘음', 290000]], ['사라진']]);
   // 예전 버전에서 저장한 조건에는 지난번 값이 없어서 새 표만 세요.
-  assert.deepEqual(newsOf(now, { seen: '2027-01-01T01:00:00Z' }, 0, today), { fresh: now.filter((h) => h.id.includes('새')).sort((a, b) => a.price - b.price), down: [], up: [], gone: 0 });
+  assert.deepEqual(newsOf(now, { seen: '2027-01-01T01:00:00Z' }, 0, today), { fresh: now.filter((h) => h.id.includes('새')).sort((a, b) => a.price - b.price), down: [], up: [], gone: [] });
 });
 test('조건을 저장하거나 목록을 볼 때마다 싼 표 마흔 개의 값을 함께 남긴다', async () => {
   const view = newResults(q(), 300000), many = hits(...Array.from({ length: 50 }, (_, i) => deal(`표${i}`, 200000 + i)));
   const [c] = await toggleCond(view, today, glance(many), 'A');
   assert.deepEqual([c.seen, c.was?.length, c.was?.[0]], ['A', 40, ['표0', 200000, '2027-01-07']]);
-  await seeCond(c.url, glance(hits(deal('하나', 1))), 'B');
+  await seeConds([[c.url, glance(hits(deal('하나', 1)))]], 'B');
   assert.deepEqual((await loadConds(today)).map(({ seen, was }) => [seen, was]), [['B', [['하나', 1, '2027-01-07']]]]);
   assert.deepEqual(await toggleCond(view, today), []);
 });
@@ -50,4 +50,17 @@ test('저장한 표는 떠나는 날이 지나도 두 주 동안 남아 다음 �
   // 저장한 값은 그대로 두고, 마지막으로 본 값만 따로 적어요.
   await seePicks([{ ...b, price: 180000 }], today);
   assert.deepEqual((await loadPicks(today)).map((h) => [h.id, h.price, h.lastPrice]), [['b', 200000, 180000], ['a', 300000, undefined]]);
+});
+test('저장한 표는 마지막으로 본 값과 견주고, 떠난 날이 지난 표는 소식에 넣지 않는다', () => {
+  const [a, b, c, d, e] = hits(deal('a', 1000), deal('b', 2000), deal('c', 3000), deal('d', 4000), deal('e', 5000)) as Kept[];
+  const n = pickNews([{ ...a, lastPrice: 900 }, { ...b, lastPrice: 2500 }, c, d, { ...e, departTo: '2026-12-30' }], [a, b, { ...c, price: 2900 }], today);
+  assert.deepEqual([n.fresh, n.down.map((x) => [x.h.id, x.was]), n.up.map((x) => x.h.id), n.gone], [[], [['b', 2500], ['c', 3000]], ['a'], ['d']]);
+});
+test('첫 화면의 소식은 겹친 표를 한 번만 세고, 좋은 소식을 앞세운다', () => {
+  const [a, b] = hits(deal('a', 1000), deal('b', 2000)), none = { fresh: [], down: [], up: [], gone: [] };
+  const n = mergeNews([{ ...none, fresh: [a, b], gone: ['x'] }, { ...none, fresh: [a], down: [{ h: b, was: 2500 }], gone: ['x', 'y'] }]);
+  assert.deepEqual(n, { fresh: 2, down: 1, up: 0, gone: 2 });
+  assert.deepEqual(newsText(n, 2, 1), ['지난번 이후 새 표 2개 · 내린 표 1개', '사라진 표 2개']);
+  assert.deepEqual(newsText({ fresh: 0, down: 0, up: 1, gone: 2 }, 2, 1), ['저장한 표 2개, 조건 1개', '지난번 이후 오른 표 1개 · 사라진 표 2개']);
+  assert.deepEqual([newsText({ fresh: 0, down: 0, up: 0, gone: 0 }, 0, 1), newsText(undefined, 3, 0)], [['저장한 조건 1개', '지난번과 같아요'], ['저장한 표 3개', '']]);
 });

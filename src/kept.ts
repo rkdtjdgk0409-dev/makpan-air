@@ -52,15 +52,33 @@ export interface Cond { url: string; seen: string; was?: Glance; view: ResultsVi
 type Stored = Pick<Cond, 'url' | 'seen' | 'was'>;
 
 /** 지난번에 본 뒤로 달라진 것. was는 지난번 값이에요. */
-export interface News { fresh: Hit[]; down: { h: Hit; was: number }[]; up: { h: Hit; was: number }[]; gone: number }
-/** hits는 예산만 빼고 조건에 맞는 지금 표예요. 예산(원)을 넘는 표는 새로 나왔거나 내렸다고 하지 않아요. gone은 마감됐거나 목록에서 내려간 표의 수예요. */
+export interface News { fresh: Hit[]; down: { h: Hit; was: number }[]; up: { h: Hit; was: number }[]; /** 마감됐거나 목록에서 내려간 표의 번호 */ gone: string[] }
+/** hits는 예산만 빼고 조건에 맞는 지금 표예요. 예산(원)을 넘는 표는 새로 나왔거나 내렸다고 하지 않아요. */
 export function newsOf(hits: Hit[], { seen, was = [] }: Pick<Cond, 'seen' | 'was'>, cap: number, today: string): News {
   const now = new Map(hits.map((h) => [h.id, h])), ok = (h: Hit) => !cap || h.price <= cap, old = was.filter(([, , until]) => until >= today);
   const moved = old.flatMap(([id, price]) => { const h = now.get(id); return h && h.price !== price ? [{ h, was: price }] : []; });
   return {
     fresh: newOnes(hits.filter(ok), seen), down: moved.filter((m) => m.h.price < m.was && ok(m.h)), up: moved.filter((m) => m.h.price > m.was),
-    gone: old.filter(([id]) => !now.has(id)).length,
+    gone: old.flatMap(([id]) => (now.has(id) ? [] : id)),
   };
+}
+/** 저장한 표에서 달라진 것. now는 저장한 표 가운데 지금도 파는 표예요. */
+export const pickNews = (picks: Kept[], now: Hit[], today: string) =>
+  newsOf(now, { seen: '9', was: picks.map((p) => [p.id, p.lastPrice ?? p.price, p.departTo]) }, 0, today);
+type Counts = Record<keyof News, number>;
+/** 여러 곳의 소식을 더해요. 조건 두 개에 함께 나온 표는 한 번만 세요. */
+export function mergeNews(l: News[]): Counts {
+  const count = (of: (n: News) => string[]) => new Set(l.flatMap(of)).size;
+  return { fresh: count((n) => n.fresh.map((h) => h.id)), down: count((n) => n.down.map((x) => x.h.id)), up: count((n) => n.up.map((x) => x.h.id)), gone: count((n) => n.gone) };
+}
+/** 달라진 것을 좋은 소식부터 한 줄로. 없으면 비어 있어요. */
+export const newsLine = (n: Counts) => tell([['새 표', n.fresh], ['내린 표', n.down], ['오른 표', n.up], ['사라진 표', n.gone]]);
+const tell = (l: [name: string, n: number][]) => l.filter(([, n]) => n).map(([name, n]) => `${name} ${n.toLocaleString('ko-KR')}개`).join(' · ');
+/** 첫 화면에서 저장한 것을 여는 단추의 두 줄. 아직 세고 있으면 n이 없어요. */
+export function newsText(n: Counts | undefined, picks: number, conds: number): [string, string] {
+  const good = n ? tell([['새 표', n.fresh], ['내린 표', n.down]]) : '', rest = n ? tell([['오른 표', n.up], ['사라진 표', n.gone]]) : '';
+  if (good) return [`지난번 이후 ${good}`, rest];
+  return [`저장한 ${[picks && `표 ${picks}개`, conds && `조건 ${conds}개`].filter(Boolean).join(', ')}`, rest ? `지난번 이후 ${rest}` : n ? '지난번과 같아요' : ''];
 }
 
 const CONDS = 'conds', MAX_CONDS = 5;
@@ -95,9 +113,10 @@ export async function toggleCond(v: ResultsView | string, today: string, was: Gl
   await store(next);
   return next;
 }
-/** 저장한 조건의 목록을 봤으니, 다음부터는 지금 표와 견줘요. */
-export async function seeCond(url: string, was: Glance, now = new Date().toISOString()) {
-  await write(CONDS, JSON.stringify((await readConds()).map((c) => (c.url === url ? { url, seen: now, was } : c))));
+/** 저장 화면에서 조건마다 지금 표를 봤으니, 다음부터는 이 값과 견줘요. 하나씩 쓰면 서로 덮어써서 한 번에 써요. */
+export async function seeConds(list: [url: string, was: Glance][], now = new Date().toISOString()) {
+  const seen = new Map(list);
+  await write(CONDS, JSON.stringify((await readConds()).map((c) => (seen.has(c.url) ? { url: c.url, seen: now, was: seen.get(c.url) } : c))));
 }
 
 /** 지난번에 다녀간 시각. 30분 안에 다시 열면 같은 방문으로 보고, 처음 온 사람은 없어요. */

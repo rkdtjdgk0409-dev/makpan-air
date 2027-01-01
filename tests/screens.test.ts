@@ -8,7 +8,7 @@ import { firstBudget, inBudget, priceRange, showcase, sureFirst } from '../src/b
 import { shelves } from '../src/shelves.ts';
 import { applyFilter, bagIn, conditions, NO_FILTER, sorted } from '../src/filter.ts';
 import { again, cantSeat, checked, dawnNote, guide, keyFacts, man, outdated, roomNote, shareText, splitLabel, staySums, stayWhy, whenLines, won } from '../src/format.ts';
-import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeCond, toggleCond, togglePick } from '../src/kept.ts';
+import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeConds, toggleCond, togglePick } from '../src/kept.ts';
 import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
 import { nightsOf } from '../shared/stays.ts';
 import { relax } from '../src/relax.ts';
@@ -170,6 +170,11 @@ test('항공과 숙소를 합친 값은 숙소 값을 아는 표에만 적고, �
   assert.equal(at([{ stay: 'none', nights: 1 }, {}, {}])('항공·숙소 2명 합계')?.cells[0], '맞는 숙소가 없어요');
   // 숙소를 찾을 표가 하나도 없으면 합친 값 줄을 만들지 않아요.
   assert.equal(at([{}, {}, {}], 800000)('항공·숙소 2명 합계'), undefined);
+  // 그 인원으로 다시 찾았더니 안 보이는 표는 가장 싸다고 하지 않아요.
+  const lost = at([{ stay: 184300, nights: 2, rooms: '객실 1개' }, { stay: 100000, nights: 3, rooms: '객실 1개', missing: true }, { missing: true }], 800000);
+  assert.deepEqual([lost('항공·숙소 2명 합계'), lost('항공 2명'), lost('총예산 80만원까지')?.cells], [
+    { name: '항공·숙소 2명 합계', cells: ['745,300원', '다시 찾으니 안 보여요', '다시 찾으니 안 보여요'], best: [false, false, false] },
+    { name: '항공 2명', cells: ['561,000원\n예약 전 확인', '493,800원\n다시 찾으니 안 보여요', '400,000원\n다시 찾으니 안 보여요'], best: [false, false, false] }, ['54,700원 남아요', '아직 몰라요', '아직 몰라요']]);
 });
 test('부치는 짐은 아는 곳의 표에만 들어 있는지 적고, 짐이 꼭 필요하면 그 표끼리만 가장 싼 값을 견준다', () => {
   const day = { departFrom: '2027-01-08', departTo: '2027-01-08' }, no = ['부치는 짐은 값에 들어 있지 않아요'];
@@ -322,7 +327,7 @@ test('저장한 조건은 오늘부터 찾은 기간이면 날마다 함께 밀�
   // 정렬이나 펼친 상태가 달라도 같은 조건이면 저장한 것으로 봐요.
   const list = await loadConds(today);
   assert.deepEqual([condOf(list, { ...month, sort: 'save', shown: 90 }, today)?.seen, condOf(list, newResults(q()), today)], ['A', undefined]);
-  await seeCond(list[1].url, [], 'C');
+  await seeConds([[list[1].url, []]], 'C');
   assert.deepEqual((await loadConds(today)).map((c) => c.seen), ['B', 'C']);
   assert.equal((await toggleCond({ ...month, sort: 'save' }, today, [], 'D')).length, 1);
 });

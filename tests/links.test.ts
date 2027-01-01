@@ -10,7 +10,7 @@ const open = (url: string) => compareFrom(new URLSearchParams(url), today);
 test('비교 화면의 표와 인원, 총예산, 동행이 고른 표가 링크를 거쳐도 그대로다', () => {
   const v: CompareView = { name: 'compare', ids: ['a', 'b c'], q: q({ adult: 2, leave: 1 }) };
   assert.deepEqual(open(compareUrl(v)), v);
-  const sent: CompareView = { ...v, cap: 800000, bag: true, ask: true };
+  const sent: CompareView = { ...v, cap: 800000, max: 300000, bag: true, ask: true };
   assert.deepEqual(open(compareUrl(sent)), sent);
   const back: CompareView = { ...v, pick: 'b c' };
   assert.deepEqual(open(compareUrl(back)), back);
