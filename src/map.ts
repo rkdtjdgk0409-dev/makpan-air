@@ -36,6 +36,11 @@ export function frame(spots: Spot[], w: number, h: number) {
     }
   }
 }
+/** frame에 맞춘 w×h 지도에서 그곳이 놓이는 자리 */
+export function pixel({ center, zoom }: ReturnType<typeof frame>, w: number, h: number) {
+  const [x, y] = flat([center.lat, center.lng]), k = 2 ** zoom;
+  return (at: Spot): XY => { const p = flat(at); return [(p[0] - x) * k + w / 2, (p[1] - y) * k + h / 2]; };
+}
 
 /** 점에서 이름을 놓아 볼 방향. 오른쪽이 가장 읽기 쉬워요. */
 const WAYS: XY[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];

@@ -355,6 +355,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .where > div b { font-size: 16px; color: var(--ink); }
 .map { position: relative; margin-top: 10px; border-radius: 12px; overflow: hidden; background: #cfe1f7; }
 .map > p { position: absolute; inset: 0; display: grid; place-content: center; font-size: 14px; color: var(--sub); }
+.late { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; font-size: 14px; color: var(--sub); }
 .google, .chart { position: absolute; inset: 0; width: 100%; height: 100%; }
 .google > div { height: 100%; }
 .chart path { vector-effect: non-scaling-stroke; }
