@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Spot } from '../shared/stays.ts';
+import { frame } from '../src/map.ts';
 
 /** 구글을 흉내 낸 지도. 만든 횟수와 맞춘 자리를 세고, 그리기와 그림 도착을 손으로 일으켜요. */
 function pretend(key: string) {
@@ -17,10 +18,9 @@ function pretend(key: string) {
     constructor(el: El, options: google.maps.MapOptions) { this.el = el; this.setOptions(options); maps.push(this); }
     addListener(name: string, f: () => void) { (this.on[name] ??= []).push(f); return { remove: () => { this.on[name] = this.on[name].filter((g) => g !== f); } }; }
     emit(name: string) { for (const f of this.on[name] ?? []) f(); }
-    fitBounds(b: object) { fits.push(b); }
     getCenter() { return { lat: 16, lng: 108 }; }
     getZoom() { return this.zoom; }
-    setOptions({ styles }: google.maps.MapOptions) { this.hides.push(styles!.map((s) => `${s.featureType} ${s.elementType}`).join()); }
+    setOptions({ styles, center, zoom }: google.maps.MapOptions) { if (center) fits.push({ center, zoom }); if (styles) this.hides.push(styles.map((s) => `${s.featureType} ${s.elementType}`).join()); }
   }
   class OverlayView {
     onAdd() {} draw() {}
@@ -92,7 +92,7 @@ test('지도 그림이 도착한 뒤에 구글 지도를 보여 주고, 숙소�
   const url = new URL(scripts[0]);
   assert.equal(url.origin + url.pathname, 'https://maps.googleapis.com/maps/api/js');
   assert.deepEqual(['key', 'loading', 'language'].map((k) => url.searchParams.get(k)), ['열쇠', 'async', 'ko']);
-  assert.deepEqual(fits, [{ south: 16.03, north: 16.07, west: 108.2, east: 108.25 }]);
+  assert.deepEqual(fits, [frame(spots, 350, 300)]);
   maps[0].emit('draw');
   assert.equal(g.shown(), undefined);
   maps[0].emit('tilesloaded');

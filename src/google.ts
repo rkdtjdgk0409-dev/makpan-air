@@ -1,5 +1,5 @@
 import type { Spot } from '../shared/stays.ts';
-import { GAP, type Box, type XY } from './map.ts';
+import { frame, type Box, type XY } from './map.ts';
 
 /** 구글 지도에서 핀을 둘 자리. pane에 넣은 것은 지도를 움직이면 함께 움직여요. put은 그 안에서 놓일 자리를, screen은 그 안에서 지금 보이는 곳을 알려 줘요. */
 export interface View { pane: HTMLElement; put: (at: Spot) => XY; screen: Box }
@@ -74,8 +74,7 @@ export async function openGoogle(keyUrl: string, slot: HTMLElement, spots: Spot[
     const quiet = named ? CALM : SIGHTS;
     (made ??= make(maps, slot, quiet)).hush(quiet);
     if (made.el.parentNode !== slot) slot.append(made.el);
-    const [lats, lngs] = [0, 1].map((n) => spots.map((s) => s[n]));
-    made.map.fitBounds({ south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lngs), east: Math.max(...lngs) }, GAP);
+    made.map.setOptions(frame(spots, slot.clientWidth, slot.clientHeight));
     made.ready();
   } catch { fail(); }
 }

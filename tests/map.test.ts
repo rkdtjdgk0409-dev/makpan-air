@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CITIES, cityOf } from '../shared/places.ts';
-import { airportOf, distance, SIGHTS, type Spot } from '../shared/stays.ts';
-import { arrange, GAP, inTown, layout, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
+import { airportOf, distance, SIGHTS, type Place, type Spot } from '../shared/stays.ts';
+import { arrange, frame, inTown, layout, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
 
 const chartOf = (city: string): Chart => JSON.parse(readFileSync(new URL(`../src/maps/${CITIES.find((c) => c.city === city)!.codes[0]}.json`, import.meta.url), 'utf8'));
 const danang = chartOf('다낭'), airport = airportOf('DAD'), sights = SIGHTS.다낭;
@@ -67,13 +67,12 @@ test('핀은 명소의 점을, 명소 이름은 핀과 다른 이름을 가리�
     }
   }
 });
-/** 구글 지도처럼 놓아 봐요. 확대 단계는 정수라서 시내가 다 들어가는 가장 가까운 단계를 골라요. move는 지도를 옮긴 거리예요. */
-function google(l: Spot[], w: number, h: number, zoom?: number, move = 0) {
-  const world = ([lat, lng]: Spot) => [256 * (.5 + lng / 360), 128 * (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI)], all = inTown(l, airport, sights).map(world);
-  const [[x0, x1], [y0, y1]] = [0, 1].map((n) => [Math.min(...all.map((p) => p[n])), Math.max(...all.map((p) => p[n]))]);
-  const z = zoom ?? Math.floor(Math.log2(Math.min((w - GAP.left - GAP.right) / (x1 - x0), (h - GAP.top - GAP.bottom) / (y1 - y0)))), k = 2 ** z;
-  const put = (at: Spot): [number, number] => { const [x, y] = world(at); return [(x - (x0 + x1) / 2) * k + (w + GAP.left - GAP.right) / 2 + move, (y - (y0 + y1) / 2) * k + (h + GAP.top - GAP.bottom) / 2]; };
-  return { z, put, ...arrange(put, l, airport, sights, [0, 0, w, h]) };
+/** 구글 지도처럼 놓아 봐요. move는 지도를 옮긴 거리예요. */
+function google(l: Spot[], w: number, h: number, zoom?: number, move = 0, port: Place = airport, seen = sights) {
+  const world = ([lat, lng]: Spot) => [256 * (.5 + lng / 360), 128 * (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI)];
+  const first = frame(inTown(l, port, seen), w, h), z = zoom ?? first.zoom, [x, y] = world([first.center.lat, first.center.lng]);
+  const put = (at: Spot): [number, number] => { const p = world(at); return [(p[0] - x) * 2 ** z + w / 2 + move, (p[1] - y) * 2 ** z + h / 2]; };
+  return { z, put, ...arrange(put, l, port, seen, [0, 0, w, h]) };
 }
 test('구글 지도 위에서는 먼 명소도 제자리에 두고, 지도를 옮겨도 이름이 핀과 다른 이름을 가리지 않는다', () => {
   for (const [zoom, move] of [[13, 0], [14, 0], [16, 0], [13, -700]]) for (const l of [hotels, near, market]) {
@@ -93,6 +92,33 @@ test('구글 지도의 첫 화면에는 시내 명소의 이름까지 잘리지 
     for (const { place, box: [left, top, right, bottom] } of marks.filter((m) => !m.place.far)) assert.ok(left >= 0 && top >= 0 && right <= w && bottom <= h, `${w} ${place.name}`);
     for (const p of pins) assert.ok(p.x >= 14 && p.y >= 14 && p.x <= w - 14 && p.y <= h - 14, `${w} ${p.x} ${p.y}`);
   }
+});
+const far = (code: string): Place => ({ ...airportOf(code), far: true }), osaka: Spot[] = [[34.67464, 135.50507], [34.675696, 135.497262], [34.68226, 135.49465]];
+test('자리를 아는 숙소가 한 곳뿐이면 동네가 보일 만큼만 다가가고, 그 숙소가 화면 안에 있다', () => {
+  // 숙소의 자리는 하나씩 도착해요. 구글 지도는 끝까지 다가가면 건물 하나도 안 보이는 빈 바탕이에요.
+  const { z, pins: [pin] } = google([osaka[0]], 350, 301, undefined, 0, far('KIX'), []);
+  assert.equal(z, 15);
+  assert.ok(pin.x > 100 && pin.x < 250 && pin.y > 100 && pin.spot[1] < 200, `${pin.x} ${pin.y}`);
+});
+test('구글 지도의 첫 화면에서는 핀과 점, 이름이 확대 단추에 가리지 않는다', () => {
+  const cases: [name: string, l: Spot[], port: Place, seen: Place[]][] = [
+    ['오사카', osaka, far('KIX'), []],
+    ['방콕', [[13.7613, 100.4966], [13.721308, 100.733233], [13.7214, 100.7397]], airportOf('BKK'), []],
+    ['괌', [[13.507316, 144.803935], [13.5154797, 144.8078054], [13.4897, 144.7665]], airportOf('GUM'), []],
+    ...[hotels, near, market].map((l, i): typeof cases[0] => [`다낭 ${i}`, l, airport, sights]),
+    // 오른쪽 아래에 한두 곳이 모여 있을 때
+    ...[.002, .005, .01, .014, .02, .03, .045].flatMap((x) => [.002, .006, .012, .02, .04].map((y): typeof cases[0] => [`${x} ${y}`, [[34.7, 135.5], [34.7 - y, 135.5 + x], [34.7001 - y, 135.5 + x]], far('KIX'), []])),
+  ];
+  for (const w of [280, 320, 335, 350, 360, 440]) for (const [name, l, port, seen] of cases) {
+    // 구글이 확대 단추를 놓는 자리. 실제 지도에서 잰 값이에요.
+    const h = Math.round(Math.min(Math.max(w * .86, 300), 360)), [left, top, right, bottom] = [w - 50, h - 105, w - 10, h - 24], { pins, marks } = google(l, w, h, undefined, 0, port, seen);
+    const clear = (x: number, y: number, r: number) => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)) >= r;
+    for (const [i, p] of pins.entries()) assert.ok(clear(p.x, p.y, 14) && clear(...p.spot, 3), `${name} ${w} ${i + 1}번 ${p.x} ${p.y} ${p.spot}`);
+    for (const { place, x, y, r, box } of marks.filter((m) => !m.place.far)) assert.ok(clear(x, y, r) && !crosses(box, [left, top, right, bottom]), `${name} ${w} ${place.name} ${x} ${y} ${box}`);
+  }
+});
+test('자리가 남으면 멀어지지 않고 옆으로만 옮겨서 확대 단추를 비킨다', () => {
+  assert.equal(google(osaka, 350, 301, undefined, 0, far('KIX'), []).z, 15);
 });
 test('구글 지도 주소는 키 없이 여는 공식 형식이다', () => {
   assert.equal(placeUrl('Chợ Hàn, Đà Nẵng'), 'https://www.google.com/maps/search/?api=1&query=Ch%E1%BB%A3+H%C3%A0n%2C+%C4%90%C3%A0+N%E1%BA%B5ng');
