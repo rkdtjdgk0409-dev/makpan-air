@@ -67,7 +67,7 @@ GitHub의 [예약 실행](https://docs.github.com/en/actions/reference/workflows
 - `/DAD/2027-01-05/2027-01-08`은 그 도시와 날짜의 숙소, `/3665737`은 그 숙소의 자리와 입실 시각이에요. 아는 도시와 1년 안의 날짜가 아니면 묻지 않고 거절해요.
 - 같은 물음에는 [Cloudflare가 기억해 둔 답](https://developers.cloudflare.com/workers/cache/)을 줘요. 숙소는 6시간, 자리는 30일이에요. 6시간이 지난 숙소는 그대로 보여 주면서 뒤에서 새로 물어요.
 - 검색 도구는 1분에 다섯 번까지라고 알려 줘요(서버마다 따로 세서 실제로는 열다섯 번쯤 받아 줘요). 그래서 표를 1초쯤 본 사람의 것만 묻고, 자주 추천되는 숙소의 자리는 `relay/spots.json`에 담아 둬요. 여럿이 한꺼번에 다른 표를 열면 숙소가 늦게 나오거나 "다시 찾기"가 나올 수 있어요.
-- 창구가 쓰는 코드가 `main`에서 바뀌면 `.github/workflows/stays.yml`이 올려요. Actions의 "숙소 창구 올리기"로 손으로 올릴 수도 있어요. 열쇠는 사이트를 올릴 때와 같은 것을 써요.
+- 창구가 쓰는 코드가 `main`에서 바뀌면 `.github/workflows/stays.yml`이 올리고, 바로 네 도시의 숙소를 물어봐서 답이 없으면 실패로 남겨요(`scripts/check-stays.ts`). Actions의 "숙소 창구 올리기"로 손으로 올릴 수도 있어요. 열쇠는 사이트를 올릴 때와 같은 것을 써요.
 - 내 컴퓨터에서 볼 때는 `npx wrangler dev --config relay/wrangler.jsonc`로 창구를 띄우고, `VITE_STAYS_BASE=http://localhost:8787`을 붙여 화면을 만들어요.
 
 ## 검색 서버
