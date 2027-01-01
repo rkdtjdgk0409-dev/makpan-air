@@ -67,6 +67,7 @@ h3 { font-size: 15px; font-weight: 700; }
 .pill .icon:first-child path { fill: currentColor; }
 /* 가장 먼저 정하는 출발 공항, 인원, 연차. 아래 예산과 도시가 이 조건을 따라요. */
 .asks { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 16px; }
+.pill + .asks { margin-top: 0; }
 .asks > * { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 12px; border: 0; border-radius: 10px; background-color: #ffffff24; color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .asks select { appearance: none; field-sizing: content; padding-right: 27px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 8px center; background-size: 16px; background-repeat: no-repeat; }
 .asks option { background: #fff; color: var(--ink); }
@@ -198,8 +199,8 @@ h3 { font-size: 15px; font-weight: 700; }
 .price { padding: 1px 0; font-size: 19px; line-height: 1.35; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .price.tag { padding: 1px 8px; border-radius: 4px; transform: rotate(-2deg); }
 .lines { flex: 1; min-width: 0; display: grid; }
-.lines > span { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.lines b { font-size: 17px; letter-spacing: -.015em; }
+.lines > span { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--sub); }
+.lines b { font-size: 17px; letter-spacing: -.015em; color: var(--ink); }
 .lines .price { font-size: 19px; color: var(--deep); }
 .lines span span { font-size: 14px; color: var(--sub); }
 .lines .price.tag { color: var(--ink); }
@@ -216,9 +217,6 @@ h3 { font-size: 15px; font-weight: 700; }
 .versus { top: 54px; height: 48px; font-size: 12px; font-weight: 600; }
 .mark[aria-pressed=true], .versus[aria-pressed=true] { color: var(--blue); }
 .versus:disabled { opacity: .35; cursor: default; }
-.cond-row { position: relative; }
-.cond-row > .row { padding-right: 58px; }
-.cond-row > .mark { top: 6px; }
 .moves { margin: -4px 20px 12px; padding: 2px 14px; border-radius: 12px; background: var(--bg); }
 .moves li + li { border-top: 1px solid var(--line); }
 .moves button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; width: 100%; min-height: 48px; padding: 7px 0; align-items: center; font-size: 15px; }
@@ -244,17 +242,18 @@ small { font-size: .72em; font-weight: 700; }
 select.chip { appearance: none; field-sizing: content; padding-right: 32px; border: 0; color: inherit; cursor: pointer; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6376' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center / 16px no-repeat; }
 .head { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 12px 20px 4px; }
 .head p { grid-column: 1 / -1; margin-top: 2px; font-size: 14px; color: var(--sub); }
-.head .link { grid-area: 1 / 2; }
+.head .link { grid-area: 1 / 2; justify-self: end; }
 .head .fees { grid-column: 1; }
-.head .fees + .link { grid-area: auto / 2; font-size: 14px; }
+.head .fees + .link { grid-area: auto / 2; margin-block: -10px; font-size: 14px; }
 .conds { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px 0; }
 .saying { padding: 10px 20px 4px; font-size: 14px; font-weight: 600; text-wrap: pretty; }
 /* 땡처리와 일반 항공권, 비교 순서를 바꾸는 단추 */
-.kinds { display: flex; gap: 6px; padding: 8px 20px 6px; }
-.kinds button { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--bg); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 20px 6px; }
+.kinds button { min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--bg); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .kinds [aria-pressed=true] { background: var(--blue); color: #fff; }
 .kinds button:disabled { color: var(--sub); cursor: default; }
-.kinds .link { display: flex; align-items: center; gap: 1px; margin-left: auto; padding: 0; background: none; }
+.kinds .link { display: flex; align-items: center; gap: 1px; margin-left: auto; padding: 0; background: none; letter-spacing: -.02em; }
+.kinds .link .icon { margin-right: -5px; }
 .pair { display: grid; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .pair .btn { min-height: 52px; font-size: 17px; }
 .pair .soft { width: 100%; margin: 0; }
@@ -323,17 +322,16 @@ select.chip { appearance: none; field-sizing: content; padding-right: 32px; bord
 .group > p { font-size: 14px; color: var(--sub); }
 .cond-row { position: relative; }
 .cond-row .row { padding-right: 56px; }
-.cond-row .mark { top: 50%; margin-top: -22px; }
+.cond-row > .mark { top: 8px; }
 
 /* 비교 */
 .tray { position: fixed; z-index: 2; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: 100%; max-width: 480px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)) 20px; background: #fff; border-top: 1px solid var(--line); }
 .tray span { flex: 1; font-size: 14px; font-weight: 600; text-align: center; }
 .tray .btn { min-height: 48px; padding: 0 18px; font-size: 16px; }
 main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-.versus-table { table-layout: fixed; width: 100%; margin-top: 6px; border-collapse: collapse; font-size: calc(17px - var(--n) * 1px); }
-.versus-table th, .versus-table td { padding: 0 8px; text-align: left; vertical-align: top; }
-.versus-table :is(th, td):first-child { padding-left: 20px; }
-.versus-table :is(th, td):last-child { padding-right: 20px; }
+/* 칸마다 글 쓸 자리가 같도록 바깥 여백은 표 밖에 둬요. */
+.versus-table { table-layout: fixed; width: calc(100% - 28px); margin: 6px 14px 0; border-collapse: collapse; font-size: calc(17px - var(--n) * 1px); }
+.versus-table th, .versus-table td { padding: 0 6px; text-align: left; vertical-align: top; text-wrap: balance; }
 .versus-table thead th { padding-top: 8px; padding-bottom: 12px; font-weight: 500; }
 .versus-table thead b { display: block; font-size: 18px; }
 .versus-table thead span { display: block; font-size: 13px; color: var(--sub); }
@@ -342,17 +340,19 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .versus-table tbody td { padding-top: 1px; padding-bottom: 10px; font-weight: 600; white-space: pre-line; }
 .versus-table .best { color: var(--deep); font-weight: 800; }
 /* 모두 합친 값. 비교함에서 가장 먼저 보는 줄이에요. */
-.versus-table .main td { font-size: calc(23px - var(--n) * 2px); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.versus-table .main td { font-size: calc(24px - var(--n) * 3px); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.versus-table .main .best { white-space: nowrap; }
+.versus-table .main .word { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--sub); }
 .versus-table thead em { display: block; margin-top: 4px; font-size: 13px; font-style: normal; font-weight: 700; color: var(--warn); }
-.versus-table .chosen { background: var(--soft); }
+.versus-table thead .chosen { border-radius: 10px; background: var(--soft); }
 .versus-table thead .chosen em { color: var(--deep); }
 .versus-table .off { color: var(--faint); }
 .versus-table .off b { color: inherit; }
 .versus-table .off.best { color: var(--faint); }
-.versus-table .tools { padding: 10px 20px 14px; font-size: 14px; font-weight: 500; color: var(--sub); white-space: normal; }
+.versus-table .tools { padding: 10px 6px 14px; font-size: 14px; font-weight: 500; color: var(--sub); white-space: normal; text-wrap: pretty; }
 .tools div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 10px 0 8px; }
 .versus-table .picks td { padding-top: 12px; padding-bottom: 12px; white-space: normal; }
-.versus-table .picks .btn { min-height: 56px; line-height: 1.25; }
+.versus-table .picks .btn { min-height: 56px; padding: 0 6px; line-height: 1.25; }
 .lost { display: grid; gap: 6px; padding: 16px 20px 18px; background: var(--soft); }
 .lost h2 { font-size: 18px; }
 .lost .btn { margin-top: 6px; }

@@ -28,8 +28,8 @@ export function useRooms(h: Hit, q: Query, today: string) {
 }
 type Rooms = ReturnType<typeof useRooms>;
 
-interface Props { h: Hit; q: Query; stay: Rooms; askPeople: () => void; /** 이 인원이 이 표로 함께 못 가는 까닭과, 갈 수 있는 표로 가는 단추 */ cant: ReactNode }
-export function StaySection({ h, q, stay, askPeople, cant }: Props) {
+interface Props { h: Hit; q: Query; stay: Rooms; askPeople: () => void; /** 이 인원이 이 표로 함께 못 가는 까닭과, 갈 수 있는 표로 가는 단추 */ cant: ReactNode; /** 다시 찾으니 안 보이는 표. 살 수 없을지 모르는 값과는 합치지 않아요. */ lost?: boolean }
+export function StaySection({ h, q, stay, askPeople, cant, lost }: Props) {
   const { now, state, retry, people, part, at, picks } = stay, city = cityOf(h.to), box = useRef<HTMLElement>(null), [seen, see] = useState(false);
   useEffect(askKey, []);
   const more = lastNight(h, q, stay.ask, picks), [all, setAll] = useState(''), long = more?.sizes.map((s) => s.path) ?? [], on = long.length > 0 && all === String(long);
@@ -71,7 +71,7 @@ export function StaySection({ h, q, stay, askPeople, cant }: Props) {
                     <span>{dots([p.grade, p.kind, p.area, `평점 ${p.rating}`, `후기 ${p.reviews.toLocaleString('ko-KR')}개`])}</span>
                     <span>{dots([p.where && `공항에서 ${distance(p.where.at, AIRPORT_AT[h.to])}km`, p.where?.checkIn && `입실 ${p.where.checkIn}부터`, p.free && '무료취소 되는 방 있음'])}</span>
                     {people > 2 && <span className="split">{splitLabel(p.split)}</span>}
-                    <span className="sums">{staySums(now.nights, p.total, h.price, people).map((s) => <span key={s.name}>{s.name} <b>{s.sum}</b>{s.each && <small>{s.each}</small>}</span>)}</span>
+                    <span className="sums">{staySums(now.nights, p.total, lost ? undefined : h.price, people).map((s) => <span key={s.name}>{s.name} <b>{s.sum}</b>{s.each && <small>{s.each}</small>}</span>)}</span>
                     {on && <span className="split" role="status">{sum === 'asking' ? `${more!.nights}박 값을 묻고 있어요` : sum === undefined ? `${more!.nights}박 값은 받지 못했어요` : `${more!.nights}박이면 ${won(sum)}, ${won(Math.abs(sum - p.total))} ${sum < p.total ? '덜' : '더'} 들어요`}</span>}
                   </a>
                   {doors.length > 1 && <p className="doors">{doors.map((d) => <a key={d.adult} {...open(p.gid, p.why, d)}>{d.adult}인실 보기<Icon name="out" size={16} /></a>)}</p>}

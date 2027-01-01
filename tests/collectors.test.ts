@@ -142,6 +142,6 @@ test('모르는 화면에서는 빈 목록을 돌려준다', () => {
   assert.deepEqual([parseHanatour({}, 'JP', 'now'), parseHanatour({ data: { farLst: null } }, 'JP', 'now'), parseOnlinetour({ data: null }, 'AS', 'now')], [[], [], []]);
 });
 test('판매처마다 다른 항공사 이름을 하나로 맞춘다', () => {
-  assert.deepEqual(['젯스타', '젯스타항공', '진에어'].map(airlineName), ['젯스타항공', '젯스타항공', '진에어']);
+  assert.deepEqual(['젯스타', '젯스타항공', '진에어', '홍콩익스프레스항공'].map(airlineName), ['젯스타항공', '젯스타항공', '진에어', '홍콩익스프레스']);
   assert.equal(parseTtang(read('ttang').replaceAll('이스타항공', '싱가폴항공'))[1].deal.airline, '싱가포르항공');
 });

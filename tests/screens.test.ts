@@ -140,12 +140,12 @@ test('비교표는 총액, 현지 시각, 연차, 짐, 환불을 같은 순서�
     deal({ id: '나', price: 299000, departFrom: '2027-01-08', departTo: '2027-01-08', stayDays: 4 }),
   ], ['가', '나'], today);
   const rows = compareRows([a, b], q({ adult: 2 }), today), row = (name: string) => rows.find((r) => r.name === name);
-  assert.deepEqual(rows.map((r) => r.name), ['항공 2명', '쓰는 연차', '가는 편', '오는 편', '현지에 머무는 시간', '숙소 잡을 때', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경', '가격 확인']);
+  assert.deepEqual(rows.map((r) => r.name), ['항공 2명', '쓰는 연차', '가는 편', '오는 편', '현지 체류', '숙소 잡을 때', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경', '가격 확인']);
   // 1인 값에 사람 수를 곱한 값은 예약 전에 확인해야 해요.
   assert.deepEqual(row('항공 2명'), { name: '항공 2명', cells: ['798,000원\n예약 전 확인', '598,000원\n예약 전 확인'], best: [false, true] });
-  assert.deepEqual(row('현지에 머무는 시간')?.cells, ['25시간', '땡처리닷컴에서 확인']);
-  assert.deepEqual(row('가는 편')?.cells, ['1.8(금) 21:10 출발\n다음 날 00:20 도착', '1.8(금) 출발\n시각은 땡처리닷컴에서 확인']);
-  assert.deepEqual(row('오는 편')?.cells, ['1.10(일) 01:20 현지 출발\n05:50 도착', '1.11(월) 귀국\n시각은 땡처리닷컴에서 확인']);
+  assert.deepEqual(row('현지 체류')?.cells, ['25시간', '땡처리닷컴에서 확인']);
+  assert.deepEqual(row('가는 편')?.cells, ['1.8(금)\n21:10 → 00:20\n다음 날 도착', '1.8(금) 출발\n시각은 땡처리닷컴에서 확인']);
+  assert.deepEqual(row('오는 편')?.cells, ['1.10(일)\n01:20 → 05:50', '1.11(월) 귀국\n시각은 땡처리닷컴에서 확인']);
   // 다른 표의 값을 모르면 이쪽이 낫다고 하지 않아요.
   assert.deepEqual(row('쓰는 연차'), { name: '쓰는 연차', cells: ['0일', '비행 시각을 몰라요'], best: [false, false] });
   assert.deepEqual([row('출발 확정')?.cells, row('남은 좌석')?.cells, row('부치는 짐')?.cells], [['확정', '땡처리닷컴에서 확인'], ['3석', '땡처리닷컴에서 확인'], ['하나투어에서 확인', '땡처리닷컴에서 확인']]);
@@ -190,7 +190,7 @@ test('부치는 짐은 아는 곳의 표에만 들어 있는지 적고, 짐이 �
 test('밤늦게 내리거나 저녁에 떠나는 표에는 숙소를 잡을 때 챙길 것을 적는다', () => {
   const at = (...l: Partial<Deal>[]) => compareRows(byId(l.map((o, i) => deal({ id: String(i), departFrom: '2027-01-07', departTo: '2027-01-07', ...o })), ['0', '1'], today), q(), today).find((r) => r.name === '숙소 잡을 때')?.cells;
   const late = { out: { dep: '21:55', arr: '23:55' }, back: { dep: '19:40', arr: '23:10' } }, noon = { out: { dep: '09:00', arr: '11:00' }, back: { dep: '12:00', arr: '14:00' } };
-  assert.deepEqual(at(late, noon), ['23:55에 내려요. 늦은 입실이 되는지 물어보세요\n19:40에 떠나요. 짐 맡길 곳을 알아 두세요', '따로 챙길 것이 없어요']);
+  assert.deepEqual(at(late, noon), ['23:55 도착, 늦은 입실 확인\n19:40 출발, 짐 맡길 곳 확인', '따로 챙길 것이 없어요']);
   assert.equal(at(noon, noon), undefined);
 });
 test('함께 보던 표가 마감되면, 남은 표와 떠나는 날이 가까운 다른 도시의 표로 채운다', () => {
@@ -270,6 +270,8 @@ test('숙소 값은 1박, 묵는 동안, 항공권과 합친 값을 그 인원�
   assert.deepEqual(sums(3, 258048, 299000, 5), [['1박', '86,016원'], ['3박', '258,048원'], ['항공권 합쳐 5명', '1,753,048원', '1인 350,600원']]);
   // 하룻밤이면 1박 값과 묵는 동안의 값이 같아서 한 번만 적어요.
   assert.deepEqual(sums(1, 80000, 400000, 1), [['1박', '80,000원'], ['항공권 합쳐 1인', '480,000원']]);
+  // 다시 찾으니 안 보이는 표의 값과는 합치지 않아요.
+  assert.deepEqual(sums(3, 258048, undefined, 5), [['1박', '86,016원'], ['3박', '258,048원']]);
 });
 test('방을 어떻게 나누는지, 무엇을 견준 값인지 인원에 맞게 적는다', () => {
   assert.deepEqual([splitLabel([[5, 1]]), splitLabel([[3, 1], [2, 1]]), splitLabel([[2, 3]])], ['객실 1개에 5명', '3인실 1개 + 2인실 1개', '2인실 3개']);

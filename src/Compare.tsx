@@ -80,7 +80,7 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
   const at = ask ? rows.findIndex((r) => r.name === '오는 편') + 1 : rows.findIndex((r) => r.name === '쓰는 연차');
   const col = (i: number) => (why[i] ? ' off' : hits[i].id === pick ? ' chosen' : '');
   const acts = ask ? (
-    <tr className="picks">{hits.map((h, i) => <td key={h.id} className={col(i)}><button className="btn" disabled={!!why[i]} onClick={() => reply(h)} aria-label={`${cityOf(h.to)} ${days(h)} 일정이 좋다고 답장하기`}>이 일정이<br />좋아요</button></td>)}</tr>
+    <tr className="picks">{hits.map((h, i) => <td key={h.id} className={col(i)}><button className="btn" disabled={!!why[i]} onClick={() => reply(h)} aria-label={`${cityOf(h.to)} ${days(h)} 일정이 좋다고 답장하기`}>이 일정이 좋아요</button></td>)}</tr>
   ) : (
     <tr><td colSpan={hits.length} className="tools">
       <p>{costs.some((c) => c.stay !== undefined) && '숙소는 그 일정에 묵을 수 있는 곳 가운데 가장 싼 값이에요. '}식비, 공항 이동비, 추가 짐값은 빠져 있어요. 항공권과 숙소는 따로 예약해요.</p>
@@ -88,7 +88,7 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
         {checks.some((c) => c.state !== 'none') && <button className="btn sub" disabled={asking} onClick={checks.some((c) => c.state === 'failed') ? reask : recheck}>{asking ? '판매처에 묻고 있어요' : `${many}가격 다시 확인하기`}</button>}
         <button className="btn" onClick={invite}>{people > 1 ? '동행과 비교하기' : '친구에게 물어보기'}</button>
       </div>
-      <p>받은 사람은 가입하지 않고 쓸 수 있는 연차와 돌아올 시각을 넣어 보고, 좋은 일정을 골라 답장할 수 있어요.</p>
+      <p>받은 사람은 가입 없이 자기 연차와 돌아올 시각을 넣어 보고 답장할 수 있어요.</p>
     </td></tr>
   );
   return (
@@ -125,7 +125,7 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
                 {k === at && <tbody>{acts}</tbody>}
                 <tbody className={k ? undefined : 'main'}>
                   <tr><th colSpan={hits.length} scope="rowgroup">{r.name}</th></tr>
-                  <tr>{r.cells.map((c, i) => <td key={hits[i].id} className={(r.best?.[i] ? 'best' : '') + col(i)}>{c}{r.best?.[i] && <><Icon name="check" size={16} /><span className="hide"> 가장 나아요</span></>}</td>)}</tr>
+                  <tr>{r.cells.map((c, i) => <td key={hits[i].id} className={(r.best?.[i] ? 'best' : !k && !/^\d/.test(c) ? 'word' : '') + col(i)}>{c}{r.best?.[i] && <><Icon name="check" size={16} /><span className="hide"> 가장 나아요</span></>}</td>)}</tr>
                 </tbody>
               </Fragment>
             ))}

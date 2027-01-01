@@ -7,12 +7,12 @@ import { SOURCES } from '../shared/sources.ts';
 import { useApi, useMany } from './api.ts';
 import { dayPrices, shiftDay, shifts } from './daily.ts';
 import { applyFilter, bagIn, conditions, type Condition } from './filter.ts';
-import { condLine, dateLabel, man, outdated, passengerLabel, pickDay, together, won } from './format.ts';
+import { condLine, dateLabel, man, outdated, passengerLabel, pickDay, won } from './format.ts';
 import { Links } from './Links.tsx';
 import { listOf } from './list.ts';
 import { Loosen } from './Loosen.tsx';
 import type { Relaxed } from './relax.ts';
-import { CityRow, DealRow, Failed, FEES, Tools } from './Row.tsx';
+import { CityRow, DealRow, dots, Failed, FEES, Tools } from './Row.tsx';
 import { Icon } from './Sticker.tsx';
 import { send, track } from './toss.ts';
 import { FIRST, newResults, PAGE, SORTS, toUrl, type ResultsView, type Sort } from './view.ts';
@@ -143,7 +143,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
       <header className="top">
         <h1>{fromLabel(q.from)} <Icon name="to" /><span className="hide">에서</span> {toLabel(q.to)}</h1>
         {!wide && <button className="link" onClick={edit}>조건 바꾸기</button>}
-        <p>{condLine(q, true)}</p>
+        <p>{dots(condLine(q, true).split(' · '))}</p>
         {moved && <p className="moved" role="status">링크의 날짜가 지나서 오늘부터 30일로 찾았어요</p>}
       </header>
       <div className="chips" role="group" aria-label="저장, 필터, 정렬">
@@ -163,7 +163,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
         <div className="head">
           <h2>{!found ? all.length ? `${budget} 안에는 표가 없어요` : `이 조건에는 ${city ? `${city} ` : ''}표가 없어요` : `${cap < Infinity ? `${budget} 안에 ` : ''}${cities ? `${found}곳` : `${found.toLocaleString('ko-KR')}개`}`}</h2>
           {!city && all.length > 0 && <button className="link" onClick={() => change({ grouped: !cities, shown: FIRST, ...(!cities && (sort === 'leave' || sort === 'new') && { sort: 'price' as Sort }) }, true)}>{cities ? '표로 펼쳐 보기' : '도시별로 보기'}</button>}
-          {!found && all.length > 0 && <p>1인당 {man(cheapest - cap)}을 올리면 {together(q)} 갈 수 있어요. 가장 싼 표가 {won(cheapest)}이에요.</p>}
+          {!found && all.length > 0 && <p>지금 가장 싼 표는 1인 {won(cheapest)}이에요.</p>}
           {found > 0 && <p className={people > 1 ? 'fees' : undefined}>{total && people > 1 ? `${people}명 ${trip} 합계` : `1인 ${trip}`} · {FEES}</p>}
           {found > 0 && people > 1 && <button className="link" onClick={() => setTotal(!total)}>{total ? '1인 값으로 보기' : `${people}명 합계로 보기`}</button>}
           {old && <p>{old}</p>}

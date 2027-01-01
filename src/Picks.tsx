@@ -7,7 +7,7 @@ import { sureFirst } from './budget.ts';
 import { applyFilter, conditions } from './filter.ts';
 import { condLine, days, man, won } from './format.ts';
 import { change, glance, mergeNews, newsLine, newsOf, newsText, pickNews, seeConds, seePicks, type Cond, type Kept, type News } from './kept.ts';
-import { CityRow, DealRow, Failed } from './Row.tsx';
+import { CityRow, DealRow, dots, Failed } from './Row.tsx';
 import { Icon, Sticker } from './Sticker.tsx';
 import type { ResultsView } from './view.ts';
 
@@ -46,8 +46,8 @@ function CondRow({ c, told, open, drop, show }: { c: Cond; told: Told['of'][numb
   return (
     <div className="cond-row">
       <button className="row" onClick={open}>
-        <span className="what"><b>{fromLabel(q.from)} → {toLabel(q.to)}</b><span>{condLine(q, true)}</span>{more.length > 0 && <span>{more.join(' · ')}</span>}
-          {c.past ? <span className="dawn">정해 둔 날짜가 지나서 다음 주말로 찾았어요</span> : line && <span className="good">{line}</span>}</span>
+        <span className="what"><b>{fromLabel(q.from)} → {toLabel(q.to)}</b><span>{dots(condLine(q, true).split(' · '))}</span>{more.length > 0 && <span>{more.join(' · ')}</span>}
+          {c.past ? <span className="dawn">정해 둔 날짜가 지나서 다음 주말로 찾았어요</span> : line && <span className={told!.news.fresh.length || told!.news.down.length ? 'good' : 'dawn'}>{line}</span>}</span>
         <span className="how">{!told ? <span>세고 있어요</span> : <><span>{told.near.length ? `표 ${told.near.length.toLocaleString('ko-KR')}개` : '지금은 없어요'}</span>{told.near[0] && <span>{man(Math.min(...told.near.map((h) => h.price)))}부터</span>}</>}</span>
       </button>
       <button className="mark" aria-label={`${fromLabel(q.from)}에서 ${toLabel(q.to)} 조건 지우기`} onClick={drop}><Icon name="x" size={18} /></button>

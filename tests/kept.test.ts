@@ -30,6 +30,11 @@ test('조건을 저장하거나 목록을 볼 때마다 싼 표 마흔 개의 �
   assert.deepEqual((await loadConds(today)).map(({ seen, was }) => [seen, was]), [['B', [['하나', 1, '2027-01-07']]]]);
   assert.deepEqual(await toggleCond(view, today), []);
 });
+test('어디든지로 저장한 조건은 도시마다 가장 싼 표부터 남겨서, 값이 싼 한 도시만 지켜보지 않는다', () => {
+  const cju = Array.from({ length: 45 }, (_, i) => deal(`제주${i}`, 60000 + i, { to: 'CJU' }));
+  const was = glance(hits(...cju, deal('타이베이 비싼 표', 300000), deal('타이베이', 280000), deal('홍콩', 270000, { to: 'HKG' })));
+  assert.deepEqual([was.length, was.slice(0, 4).map(([id]) => id), was.some(([id]) => id === '타이베이 비싼 표')], [40, ['제주0', '홍콩', '타이베이', '제주1'], false]);
+});
 test('정해 둔 날짜가 지난 조건은 사라지지 않고 다음 주말로 바꿔 열 수 있다', async () => {
   const fixed = newResults(q({ to: 'city:다낭', start: '2027-01-08', end: '2027-01-11' }), 300000);
   await toggleCond(fixed, today, [], 'A');

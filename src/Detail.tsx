@@ -83,7 +83,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
   const now = useCheck(listed.id, src.bulk), { list: [party], ask, retry } = useRecheck([listed], q);
   // 다시 확인한 값이 있으면 화면의 값과 좌석, 판매처 링크를 그 값으로 바꿔요.
   const hit = party.hit ?? (typeof now === 'object' && now.state === 'ok' ? { ...listed, price: now.price, seats: now.seats, collectedAt: now.collectedAt } : listed);
-  const state = now === 'asking' ? now : now?.state;
+  const state = now === 'asking' ? now : now?.state, lost = party.state === 'missing' || state === 'gone';
   const people = q.adult + q.child, stay = useRooms(hit, q, today), stays = useRef<HTMLDivElement>(null);
   const seller = party.hit ? { url: party.hit.url, again: false } : sellerLink(hit, q);
   // 목록에서 첫 표를 저절로 펼친 것은 손님이 본 것이 아니라서 세지 않아요.
@@ -110,7 +110,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
     .sort((a, b) => Math.abs(diffDays(a.depart, hit.depart)) - Math.abs(diffDays(b.depart, hit.depart))).slice(0, 2);
   const refs = [...(usual ? [{ ...usual, seller: SOURCES[usual.source ?? 'myrealtrip'].name }] : []), ...seen], top = Math.max(hit.price, ...refs.map((r) => r.price));
   const links = compareLinks({ ...hit, ret }, q);
-  const facts = compareRows([hit], q, today).filter((r) => ['쓰는 연차', '현지에 머무는 시간', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경'].includes(r.name));
+  const facts = compareRows([hit], q, today).filter((r) => ['쓰는 연차', '현지 체류', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경'].includes(r.name));
   const mind = [...tradeoffs(hit, today).filter((t) => !['귀국일 확인 필요', '출발 미확정', '짧은 일정', '밤 출발', '새벽 출발'].includes(t)), ...(hit.notes ?? [])];
   const Root = beside ? 'div' : 'main';
   return (
@@ -122,7 +122,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         <p className="key">{dots(keyFacts(hit, people, true))}</p>
         <p className="state-line">{dots([hit.confirmed && '출발 확정', hit.seats !== undefined && `${hit.seats}석 남음`, `${src.name} ${checked(hit.collectedAt)}`])}</p>
         {/* 숙소를 기다릴 때도 한 줄을 차지해서, 값이 온 뒤에 아래 단추가 밀리지 않아요. */}
-        {stay.now && !stay.now.unsure && <p className="state-line">{stay.state === 'ok'
+        {stay.now && !stay.now.unsure && !lost && <p className="state-line">{stay.state === 'ok'
           ? <a href="#stays" onClick={(e) => { e.preventDefault(); stays.current?.scrollIntoView(); }}>숙소까지 더하면 {people}{people > 1 ? '명' : '인'} {won(hit.price * people + stay.picks[0].total)}부터</a>
           : <span>{stay.state === 'asking' ? '숙소까지 더한 값을 찾고 있어요' : stay.state === 'failed' ? (PREVIEW ? '이 표의 숙소는 미리보기에 담지 않았어요' : '숙소 가격은 받지 못했어요') : '이 날짜에 맞는 숙소는 찾지 못했어요'}</span>}</p>}
         <div className="acts" aria-live="polite"><SaveButton h={listed} label /><CompareButton h={listed} label /><button onClick={share}><Icon name="send" />{said ?? '보내기'}</button></div>
@@ -159,7 +159,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         {mind.length > 0 && <ul className="mindful">{mind.map((m) => <li key={m}>{m}</li>)}</ul>}
       </section>
 
-      <div ref={stays}><StaySection h={hit} q={q} stay={stay} askPeople={askPeople} cant={cant} /></div>
+      <div ref={stays}><StaySection h={hit} q={q} stay={stay} askPeople={askPeople} cant={cant} lost={lost} /></div>
 
       <section>
         <h2>가격 비교</h2>
@@ -181,7 +181,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
 
       <div className="bar">
         <p><b>{src.name}</b> {guide(hit)}{seller.again && <>. <strong>{again(q)}</strong></>}</p>
-        <div><span>{passengerLabel(q)}</span><b>{won(hit.price * people)}{hit.priceIsFrom && '~'}</b><span className="hide">{FEES}</span></div>
+        <div><span>{passengerLabel(q)}{lost && ', 전에 본 값'}</span><b>{won(hit.price * people)}{hit.priceIsFrom && '~'}</b><span className="hide">{FEES}</span></div>
         <a className="btn" href={seller.url} target="_blank" rel="noreferrer" onClick={(e) => { left.current = true; track('open_seller', { seller: hit.source, special: !!src.bulk, in_budget: !cap || hit.price <= cap }); openOutside(e); }}>{src.name}에서 보기</a>
       </div>
     </Root>

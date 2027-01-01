@@ -23,7 +23,7 @@ export function costOf({ hit, bag, state }: Recheck, { now, state: rooms, picks:
   };
 }
 
-const NEXT: Record<number, string> = { [-1]: '전날 ', 1: '다음 날 ', 2: '이틀 뒤 ' };
+const NEXT: Record<number, string> = { [-1]: '전날 도착', 1: '다음 날 도착', 2: '이틀 뒤 도착' };
 const LOST = '다시 찾으니 안 보여요', NO_STAY = { asking: '숙소 요금 확인 중', failed: '숙소 요금 조회 불가', none: '맞는 숙소가 없어요' };
 const minutes = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
 
@@ -46,7 +46,7 @@ export function fits(h: Hit, { leave, by }: Pick<Query, 'leave' | 'by'>) {
 export function stayTips(h: Hit) {
   if (pickDay(h) || !h.ret) return [];
   const arr = h.out?.arr, dep = h.back?.dep;
-  return [arr && (arr >= '22:00' || arr < '06:00') && `${arr}에 내려요. 늦은 입실이 되는지 물어보세요`, dep && dep >= '18:00' && `${dep}에 떠나요. 짐 맡길 곳을 알아 두세요`].filter(Boolean);
+  return [arr && (arr >= '22:00' || arr < '06:00') && `${arr} 도착, 늦은 입실 확인`, dep && dep >= '18:00' && `${dep} 출발, 짐 맡길 곳 확인`].filter(Boolean);
 }
 
 /** 마감된 자리를 채울 표. 출발이 정해진 표를 도시마다 하나씩, 남은 표(have)와 사흘 안에 떠나는 것부터 싼 순서로 골라요. 한 도시만 찾았으면 떠나는 날마다 하나씩이에요. hits는 가격 낮은순이에요. */
@@ -82,7 +82,7 @@ export function compareRows(hits: Hit[], q: Pick<Query, 'adult' | 'child'>, toda
   const leg = (h: Hit, day: string | undefined, l: Leg | undefined, go: string, plain: string) => {
     if (pickDay(h)) return `${short(h.depart < today ? today : h.depart)} ~ ${short(h.departTo)}\n가운데 골라요`;
     if (!day) return;
-    return l?.dep ? [`${short(day)} ${l.dep} ${go}`, l.arr && `${NEXT[l.arrDayOffset ?? 0] ?? ''}${l.arr} 도착`].filter(Boolean).join('\n') : `${short(day)} ${plain}\n시각은 ${ask(h)}`;
+    return l?.dep ? [short(day), l.arr ? `${l.dep} → ${l.arr}` : `${l.dep} ${go}`, l.arr && NEXT[l.arrDayOffset ?? 0]].filter(Boolean).join('\n') : `${short(day)} ${plain}\n시각은 ${ask(h)}`;
   };
   const flight = (h: Hit, i: number) => costs[i]?.flight ?? h.price * people, stay = (i: number) => costs[i]?.stay, bagged = (h: Hit, i: number) => costs[i]?.bag ?? bagIn(h);
   /** 안 보이는 표와, 짐이 꼭 필요할 때 짐 값을 더 내야 하거나 모르는 표는 가장 싼 값을 가릴 때 빼요. */
@@ -100,7 +100,7 @@ export function compareRows(hits: Hit[], q: Pick<Query, 'adult' | 'child'>, toda
     least(row('쓰는 연차', (h) => { const n = pickDay(h) ? undefined : leaveDays(h); return n === undefined ? pickDay(h) ? '떠날 날에 따라 달라요' : '비행 시각을 몰라요' : `${n}일`; }), (h) => (pickDay(h) ? undefined : leaveDays(h))),
     row('가는 편', (h) => leg(h, h.depart, h.out, '출발', '출발')),
     row('오는 편', (h) => (h.trip === 'oneway' ? '편도예요' : leg(h, h.ret, h.back, '현지 출발', homeward(h.to)))),
-    row('현지에 머무는 시간', stayTime),
+    row('현지 체류', stayTime),
     ...(tips.some((t) => t.length) ? [row('숙소 잡을 때', (_, i) => tips[i].join('\n') || '따로 챙길 것이 없어요')] : []),
     row('출발 확정', (h) => (h.confirmed === undefined ? undefined : h.confirmed ? '확정' : '인원이 모여야 확정')),
     row('남은 좌석', (h) => (h.seats === undefined ? undefined : `${h.seats}석`)),

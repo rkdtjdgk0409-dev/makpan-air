@@ -1,5 +1,6 @@
 import type { Hit, Query } from '../shared/types.ts';
 import { addDays, diffDays } from '../shared/dates.ts';
+import { cityOf } from '../shared/places.ts';
 import { weekendOf } from '../shared/leave.ts';
 import { parseQuery, toParams } from '../shared/query.ts';
 import { won } from './format.ts';
@@ -45,8 +46,11 @@ export const saveMe = (q: Query, budget?: number) => write(ME, `${toParams(q)}${
 
 /** 마지막으로 본 표의 번호와 값, 떠날 수 있는 마지막 날. 값이 바뀌거나 사라진 표를 다음에 알려 줄 때 써요. */
 export type Glance = [id: string, price: number, until: string][];
-/** hits는 가격 낮은순이에요. */
-export const glance = (hits: Hit[]): Glance => hits.slice(0, 40).map((h) => [h.id, h.price, h.departTo]);
+/** 도시마다 가장 싼 표를 먼저 담고, 남는 자리에 싼 표를 더해요. 그래야 어디든지로 찾은 조건이 제주 표만 지켜보지 않아요. hits는 가격 낮은순이에요. */
+export function glance(hits: Hit[]): Glance {
+  const seen = new Set<string>(), low = hits.filter((h) => !seen.has(cityOf(h.to)) && seen.add(cityOf(h.to)));
+  return [...new Set([...low, ...hits])].slice(0, 40).map((h) => [h.id, h.price, h.departTo]);
+}
 /** 저장한 조건 하나. 주소로 남겨 두고, seen 뒤에 나온 표를 새 표로 세요. was는 그때 본 표예요. 정해 둔 날짜가 지났으면(past) view는 다음 주말이에요. */
 export interface Cond { url: string; seen: string; was?: Glance; view: ResultsView; past?: true }
 type Stored = Pick<Cond, 'url' | 'seen' | 'was'>;

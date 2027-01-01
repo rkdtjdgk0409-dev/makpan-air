@@ -45,11 +45,11 @@ export const stayWhy = (n: Nights) => (n.unsure ? [`도착 시각을 몰라서 $
 /** 항공권과 방값을 합쳐 한 사람이 내는 값. 방값은 모두가 똑같이 나눠요. */
 export const perPerson = (flight: number, stay: number, people: number) => Math.round((flight + stay / people) / 100) * 100;
 /** 숙소 카드에 나란히 적는 값. stay는 묵는 동안 모두의 방값, flight는 한 사람의 항공권이에요. 여럿이면 모두가 낼 값 아래에 한 사람 몫도 적어요. */
-export function staySums(nights: number, stay: number, flight: number, people: number): { name: string; sum: string; each?: string }[] {
-  const each = won(perPerson(flight, stay, people));
+export function staySums(nights: number, stay: number, flight: number | undefined, people: number): { name: string; sum: string; each?: string }[] {
+  const each = flight === undefined ? '' : won(perPerson(flight, stay, people));
   return [
     { name: '1박', sum: won(Math.round(stay / nights)) }, ...(nights > 1 ? [{ name: `${nights}박`, sum: won(stay) }] : []),
-    people > 1 ? { name: `항공권 합쳐 ${people}명`, sum: won(flight * people + stay), each: `1인 ${each}` } : { name: '항공권 합쳐 1인', sum: each },
+    ...(flight === undefined ? [] : [people > 1 ? { name: `항공권 합쳐 ${people}명`, sum: won(flight * people + stay), each: `1인 ${each}` } : { name: '항공권 합쳐 1인', sum: each }]),
   ];
 }
 /** 방을 어떻게 나누는지, '3인실 1개 + 2인실 1개' */
