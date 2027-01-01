@@ -7,3 +7,7 @@ export const CITY_PAGES: [slug: string, city: string][] = [
   ['guam', '괌'], ['jeju', '제주'],
 ];
 export const cityPath = (slug: string) => `/flights/${slug}`;
+
+/** 출발지마다 연차 하루로 다녀올 수 있는 해외 표를 모은 페이지(/from/<주소>). 표가 많은 곳부터 하나씩 늘려요. 주소는 한 번 낸 뒤에는 바꾸지 않아요. */
+export const FROM_PAGES: [slug: string, code: string, name: string][] = [['busan', 'PUS', '부산 출발 연차 하루']];
+export const fromPath = (slug: string) => `/from/${slug}`;

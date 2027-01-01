@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import config from '../vite.config.ts';
-import { CITY_PAGES } from '../shared/cities.ts';
+import { CITY_PAGES, FROM_PAGES } from '../shared/cities.ts';
 import { isBulk, search } from '../shared/search.ts';
 import type { Deal } from '../shared/types.ts';
 import { applyFilter } from '../src/filter.ts';
-import { cityPage } from '../src/landing.ts';
+import { cityPage, fromPage } from '../src/landing.ts';
 import { fromUrl } from '../src/view.ts';
 
 interface Site { name?: string; transformIndexHtml?: (html: string) => string; generateBundle?: (this: { emitFile: (f: { fileName: string; source: string }) => void }) => void }
@@ -97,6 +97,11 @@ test('도시별 페이지는 그 도시의 가격을 담고, 사이트맵과 첫
     assert.match(files['sitemap.xml'], new RegExp(`/flights/${slug}</loc>`));
     assert.ok(root.includes(`href="/flights/${slug}"`));
   }
+  for (const [slug] of FROM_PAGES) {
+    assert.match(files[`from/${slug}.html`], new RegExp(`canonical" href="https://[^"]+/from/${slug}"`));
+    assert.match(files['sitemap.xml'], new RegExp(`/from/${slug}</loc>`));
+    assert.ok(root.includes(`href="/from/${slug}"`) && files['flights/osaka.html'].includes(`href="/from/${slug}"`));
+  }
 });
 
 const now = Date.parse('2027-01-01T00:00:00Z');
@@ -143,6 +148,36 @@ test('도시 페이지는 목록을 만든 시각과 표마다 확인한 시각�
   assert.match(t, /1월 1일 09:00에 만든 목록이에요/);
   assert.match(t, /12\.31 21:10 확인/);
   assert.match(t, /1\.1 08:00 확인/);
+});
+
+test('검색 페이지에는 다른 표보다 얼마나 싼지를 적지 않는다', () => {
+  const html = page([flight(), flight({ source: 'kiwi', price: 500000 })]);
+  assert.doesNotMatch(text(html), /싸요\. 같은 날짜|% ?(싸|저렴)|일반 항공권보다/);
+});
+
+// 부산 → 타이베이. 금요일 밤에 떠나 월요일 새벽에 돌아와서 연차를 안 쓰고, 월요일 낮에 오면 하루를 써요.
+const trip = (o: Partial<Deal> = {}) => flight({ from: 'PUS', to: 'TPE', source: 'myrealtrip', airline: '이스타항공', out: { dep: '21:55', arr: '23:55' }, back: { dep: '02:40', arr: '05:50' }, seats: undefined, ...o });
+const busan = (l: Deal[]) => fromPage(l.map((d, i) => ({ ...d, id: `d${i}` })), 'busan', 'PUS', 'https://x.test/', now);
+test('부산 출발 페이지는 연차 하루까지로 다녀올 수 있고 후보가 셋 이상인 해외 도시만 싣는다', () => {
+  const three = (o: Partial<Deal>) => [300000, 310000, 320000].map((price) => trip({ ...o, price }));
+  const html = busan([
+    ...three({}), ...three({ to: 'FUK' }).slice(0, 2), ...three({ to: 'CJU' }), ...three({ to: 'KIX', from: 'ICN' }), ...three({ to: 'CEB', out: undefined, back: undefined }),
+    ...three({ to: 'DAD', departFrom: '2027-01-11', departTo: '2027-01-11', stayDays: 5 }), ...three({ to: 'BKK', confirmed: false }),
+  ]), t = text(html);
+  assert.match(t, /부산 출발, 연차 하루로 다녀오는 해외여행 지금 갈 수 있는 곳은 1곳/);
+  for (const city of ['후쿠오카', '제주', '오사카', '세부', '다낭', '방콕']) assert.ok(!t.split('다른 도시')[0].includes(city), city);
+});
+test('부산 출발 페이지의 표는 날짜와 값, 집에 도착하는 시각을 먼저 적고, 링크는 같은 조건의 앱 화면을 연다', () => {
+  const l = [trip({ price: 300000 }), trip({ price: 280500, seats: 1 }), trip({ price: 320000, back: { dep: '12:00', arr: '15:00' } })], html = busan(l), t = text(html);
+  assert.match(t, /1\.8\(금\) ~ 1\.11\(월\) 280,500원 1\.11\(월\) 05:50 부산 도착 · 연차 0일 · 이스타항공/);
+  const href = /<a href="(\/\?[^"]+)">타이베이<\/a>/.exec(html)![1].replaceAll('&amp;', '&'), v = fromUrl(new URLSearchParams(href.slice(2)), '2027-01-01')!;
+  assert.deepEqual([v.q.from, v.q.to, v.q.leave, v.q.start, applyFilter(search(l, v.q, '2027-01-01'), v.filter).length], ['PUS', 'city:타이베이', 1, '2027-01-01', 3]);
+  // 한 자리만 남은 표는 둘이 가는 목록에 넣지 않아요.
+  assert.match(t, /둘이 함께 떠날 수 있는 표 타이베이 1\.8\(금\) ~ 1\.11\(월\) 300,000원/);
+  assert.match(t, /연차 없이 다녀오는 표 타이베이 1\.8\(금\) ~ 1\.11\(월\) 280,500원/);
+});
+test('부산 출발 페이지는 표가 없는 날에도 열리고, 없다고 적는다', () => {
+  assert.match(text(busan([])), /지금은 모아 둔 표가 없어요/);
 });
 
 test('판매처에서 온 글자는 페이지에 태그로 들어가지 않는다', () => {
