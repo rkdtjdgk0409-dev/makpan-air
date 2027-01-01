@@ -18,13 +18,13 @@ import { Picks, PicksLink, Shared } from './Picks.tsx';
 import { Tools } from './Row.tsx';
 import { Calendar, Filters, FilterSheet, OriginSheet, PassengerSheet, PlaceSheet, RegionSheet, Sheet } from './Sheets.tsx';
 import { Icon } from './Sticker.tsx';
-import { ShareApp } from './Share.tsx';
-import { entering, track } from './toss.ts';
+import { SendSheet, ShareApp } from './Share.tsx';
+import { entering, onSend, track, type Message } from './toss.ts';
 import { compareUrl, dealUrl, fromUrl, newResults, plainQuery, toUrl, type ResultsView, type Sort } from './view.ts';
 
-type SheetView = { name: Field | 'edit' | 'filter' | 'share' } | { name: 'region'; region: string };
+type SheetView = { name: Field | 'edit' | 'filter' | 'share' } | { name: 'region'; region: string } | ({ name: 'send' } & Message);
 type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | { name: 'compare'; ids: string[]; q: Query };
-const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기' };
+const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기', send: '공유' };
 const isSheet = (v: PageView | SheetView): v is SheetView => v.name in TITLES;
 /** 토스가 위쪽 막대를 그려 주지 않는 곳. 미리보기와 웹사이트에서는 직접 그려요. */
 const OUTSIDE = import.meta.env.MODE === 'preview' || import.meta.env.MODE === 'web';
@@ -45,6 +45,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   const today = todayKST(), wide = useWide();
   const { page: top, sheets, depth, canPop, push, pop, patchPage } = useStack<PageView | SheetView>(opened, isSheet);
   const page = top as PageView, list = page.name === 'results' ? page : page.name === 'shared' ? page.list : undefined;
+  useEffect(() => onSend((m) => push({ name: 'send', ...m })), [push]);
   const [q, setQ] = useState<Query>(() => list?.q ?? (page.name === 'compare' ? page.q : { ...plainQuery(today), ...me?.q }));
   /** 손님이 고른 1인 예산(만원). 고르지 않았으면 여섯 곳 이상 갈 수 있는 금액에서 시작해요. */
   const [picked, setPicked] = useState(() => (list?.filter.maxPrice ? list.filter.maxPrice / 10000 : me?.budget));
@@ -164,6 +165,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
       {sheets.map((v) => isSheet(v) && (
         <Sheet key={v.name} title={v.name === 'region' ? v.region : TITLES[v.name]} close={() => pop()} exit={v.name === 'region' ? () => pop(2) : undefined}>
           {v.name === 'share' && <ShareApp />}
+          {v.name === 'send' && <SendSheet text={v.text} url={v.url} />}
           {v.name === 'edit' && page.name === 'results' && <SearchForm {...form} place="sheet" run={() => { patchPage({ ...newResults(q, page.filter.maxPrice), tab: undefined, over: undefined, moved: undefined }, true); pop(); }} />}
           {v.name === 'from' && <OriginSheet value={q.from} pick={(from) => { patch({ from }); pop(); }} />}
           {v.name === 'to' && <PlaceSheet from={q.from} value={q.to} cities={info?.cities} pick={(to) => { patch({ to }); pop(); }} more={(region) => push({ name: 'region', region })} />}

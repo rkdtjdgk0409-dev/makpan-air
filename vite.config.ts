@@ -9,6 +9,10 @@ import { cityFiles } from './src/landing.ts';
 /** 올려 둔 웹사이트 주소. 주소가 바뀌면 여기만 고쳐요. */
 const SITE = 'https://makpan-air.makpanhub.workers.dev/';
 
+/** 카카오톡 공유 키. 브라우저에 보이는 값이라 카카오에 등록한 주소로 지켜요. 다른 비밀 값을 잘못 넣어도 나가지 않게 키 모양일 때만 담아요. */
+const KAKAO = process.env.KAKAO_JS_KEY?.trim() ?? '', kakao = /^[0-9a-f]{32}$/.test(KAKAO) ? KAKAO : '';
+if (KAKAO && !kakao) console.warn('::warning::KAKAO_JS_KEY가 카카오 JavaScript 키 모양이 아니라서 싣지 않았어요.');
+
 /** 구글에 나올 제목과 설명, 첫 화면 글, 아이콘, 주소, robots.txt와 사이트맵을 넣어요. 화면 확대를 끄는 것은 토스 심사 기준이라 웹사이트에서는 다시 켜요. */
 const website: Plugin = {
   name: 'website',
@@ -49,6 +53,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'preview' ? [viteSingleFile()] : mode === 'web' ? [website] : [])],
   publicDir: mode === 'web' && 'web',
   build: mode === 'preview' ? { outDir: 'dist-preview' } : { outDir: mode === 'web' ? 'dist-web' : 'dist', assetsInlineLimit: 0 },
-  define: { __SITE__: JSON.stringify(SITE) },
+  define: { __SITE__: JSON.stringify(SITE), __KAKAO__: JSON.stringify(mode === 'web' ? kakao : '') },
   server: { proxy: { '/api': 'http://localhost:8787' } },
 }));

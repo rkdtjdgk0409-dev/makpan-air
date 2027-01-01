@@ -120,6 +120,18 @@ h3 { font-size: 15px; font-weight: 700; }
 .link { min-height: 44px; font-size: 15px; font-weight: 700; color: var(--blue); }
 .soft { display: flex; justify-content: center; align-items: center; gap: 6px; width: calc(100% - 40px); min-height: 52px; margin: 10px 20px; padding: 8px 14px; border-radius: 12px; background: var(--soft); color: var(--deep); font-weight: 700; text-align: center; }
 .soft[aria-pressed=true] .icon path, .keep [aria-pressed=true] .icon path { fill: currentColor; }
+/* 보낼 앱을 고르는 시트 */
+.send { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.send .what { color: var(--sub); }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 16px 6px; margin: 18px 0; }
+.apps > * { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; line-height: 1.35; text-align: center; word-break: keep-all; }
+.apps i { display: grid; place-content: center; width: 56px; height: 56px; border-radius: 50%; background: var(--bg); color: var(--ink); }
+.apps .kakao { background: #fee500; color: #191600; }
+.apps .sms { background: #1f9d55; color: #fff; }
+.apps .telegram { background: #229ed9; color: #fff; }
+.apps .facebook { background: #1877f2; color: #fff; }
+.send [role=status] { margin-top: 10px; min-height: 1.5em; text-align: center; font-size: 14px; }
+.send .url { overflow-wrap: anywhere; user-select: all; font-size: 13px; }
 .part.share { margin-top: 16px; padding: 0; }
 .part.share .more { border-top: 0; }
 .body.share { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }

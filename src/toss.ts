@@ -67,10 +67,11 @@ export async function saveImage(png: string, fileName: string) {
   } catch { return '저장하지 못했어요'; }
 }
 
-/**
- * 글과 링크를 보내요. 토스에서는 이 앱의 같은 화면(params)을 여는 링크를, 밖에서는 url을 붙여요.
- * 공유 창이 없는 곳에서는 복사하고, 그 결과를 돌려줘요.
- */
+export interface Message { text: string; url: string }
+let ask = (_: Message) => {};
+/** 토스 밖에서 보낼 것이 생기면 공유 창을 띄울 곳(App) */
+export const onSend = (f: typeof ask) => { ask = f; return () => { ask = () => {}; }; };
+/** 글과 링크를 보내요. 토스에서는 휴대폰의 공유 창에 이 앱의 같은 화면(params)을 여는 링크를, 밖에서는 우리 공유 창에 url을 담아요. 못 보냈을 때만 그 까닭을 돌려줘요. */
 export async function send(text: string, params: string, url: string) {
   if (sdk) {
     try {
@@ -79,7 +80,5 @@ export async function send(text: string, params: string, url: string) {
       return await Share.sendMessage({ message: `${text}\n${link}` });
     } catch { return '보내지 못했어요'; }
   }
-  const message = `${text}\n${url}`;
-  try { return await navigator.share({ text: message }); } catch (e) { if ((e as Error).name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(message); return '복사했어요'; } catch { return '복사하지 못했어요'; }
+  ask({ text, url });
 }

@@ -57,6 +57,7 @@ GitHub의 [예약 실행](https://docs.github.com/en/actions/reference/workflows
 - 숙소 지도를 구글 지도로 띄우려면 `GOOGLE_MAPS_KEY`도 넣어요. 사이트를 만들 때 `map-key.json`에 담기고, 웹사이트와 토스 앱이 함께 받아 가요. 그래서 비밀 값을 넣거나 지우면 다음에 사이트가 올라갈 때 켜지고 꺼지고, 토스 앱은 새로 올리지 않아도 돼요. 누구나 여는 파일이라, 구글 키 모양(`AIza`로 시작하는 39글자)이 아니면 싣지 않고 실행 기록에 경고만 남겨요.
   - 구글 클라우드에서 결제 계정을 만들고 [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript/get-api-key)를 켠 다음 키를 만들어요. 브라우저에서 누구나 볼 수 있는 값이라, 쓸 수 있는 API는 이것 하나로, 쓸 수 있는 곳은 `https://*.makpanhub.workers.dev/*`, `https://makpan-air.apps.tossmini.com/*`, `https://makpan-air.private-apps.tossmini.com/*`로 제한해요.
   - [요금](https://developers.google.com/maps/billing-and-pricing/pricing)은 지도를 한 번 띄울 때마다 세고, 한 달에 1만 번까지 무료예요. 하루 한도를 300으로 낮춰 두면 넘지 않아요. 한도를 넘은 날에는 OpenStreetMap의 공개 지도가 대신 나와요.
+- 웹사이트의 공유 창에서 카카오톡 친구를 바로 고르게 하려면 `KAKAO_JS_KEY`도 넣어요. [카카오 개발자 사이트](https://developers.kakao.com/docs/ko/tutorial/js-share)에서 앱을 만들고 JavaScript 키의 "JavaScript SDK 도메인"과 "제품 링크 관리"의 웹 도메인에 사이트 주소를 등록해요. 키가 없으면 휴대폰의 공유 창으로 카카오톡을 골라요. 토스 앱 안에서는 늘 휴대폰의 공유 창을 써요.
 - 넣은 뒤 Actions에서 "가격 새로 모으기"를 한 번 손으로 실행하면 사이트가 올라가고 타이머(`makpan-timer`)가 설치돼요.
 - 간격은 `server/store.ts`의 `EVERY`, 타이머 시각은 `cron/wrangler.jsonc`에서 바꿔요. 타이머를 바꾼 뒤에는 손으로 한 번 더 실행해요.
 

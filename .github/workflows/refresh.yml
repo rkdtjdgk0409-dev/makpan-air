@@ -60,6 +60,7 @@ jobs:
         if: steps.fast.outputs.publish == 'true'
         env:
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+          KAKAO_JS_KEY: ${{ secrets.KAKAO_JS_KEY }}
         run: npm run build:web
       - name: 사이트에 올리기
         if: steps.fast.outputs.publish == 'true' && env.SITE_READY == 'true'
@@ -76,6 +77,7 @@ jobs:
         if: steps.rest.outputs.publish == 'true'
         env:
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+          KAKAO_JS_KEY: ${{ secrets.KAKAO_JS_KEY }}
         run: npm run build:web
       - name: 사이트에 올리기
         if: steps.rest.outputs.publish == 'true' && env.SITE_READY == 'true'
