@@ -4,8 +4,8 @@ import type { Place, Spot } from '../shared/stays.ts';
 export interface Chart { origin: Spot; scale: [y: number, x: number]; size: [w: number, h: number]; land: string; green: string; sand: string; water: string; airport: string; runway: string; main: string; road: string }
 export const toChart = ({ origin, scale }: Chart, [lat, lng]: Spot): XY => [(lng - origin[1]) * scale[1], (origin[0] - lat) * scale[0]];
 
-type XY = [x: number, y: number];
-type Box = [left: number, top: number, right: number, bottom: number];
+export type XY = [x: number, y: number];
+export type Box = [left: number, top: number, right: number, bottom: number];
 /** 숙소. x, y는 번호를 적는 머리고, spot이 꽂힌 자리예요. */
 export interface Pin { x: number; y: number; spot: XY }
 /** 공항과 명소. box는 이름을 적을 자리고, turn은 화면 밖에 있는 곳의 방향이에요(오른쪽이 0도, 아래가 90도). */
@@ -15,6 +15,11 @@ export interface Mark { place: Place; x: number; y: number; r: number; box: Box;
 const HEAD = 14, APART = 30, STEM = 23, LINE = 18;
 /** 화면 가장자리에 비워 두는 자리. 위에는 핀이 솟고, 옆에는 이름이 붙어요. */
 const PAD = { left: 24, right: 66, top: HEAD + STEM + 8, bottom: 22 }, EDGE = 14;
+/** 구글 지도는 확대 단계가 정수라서, 조금만 모자라도 두 배로 멀어져요. 옆은 핀이 잘리지 않을 만큼만 비워요. */
+export const GAP = { ...PAD, left: 22, right: 30 };
+
+/** 처음에 모두 보여 줄 곳. 멀리 있는 명소까지 담으면 시내가 너무 작아져요. */
+export const inTown = (hotels: Spot[], airport: Place, sights: Place[]): Spot[] => [...hotels, ...[airport, ...sights].filter((p) => !p.far).map((p) => p.at)];
 
 /** 점에서 이름을 놓아 볼 방향. 오른쪽이 가장 읽기 쉬워요. */
 const WAYS: XY[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -45,36 +50,45 @@ function plant(spots: XY[], dots: Mark[]): Pin[] {
   return pins;
 }
 
-/** w×h 화면에 숙소와 공항, 시내 명소를 모두 담고, 이름이 핀과 다른 이름을 가리지 않게 놓아요. view는 그림에서 보여 줄 자리(viewBox)예요. */
-export function layout(chart: Chart, w: number, h: number, hotels: Spot[], airport: Place, sights: Place[]) {
-  const places = [airport, ...sights], all = [...hotels, ...places.filter((p) => !p.far).map((p) => p.at)].map((p) => toChart(chart, p));
-  const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])], [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  // 그림 밖은 바다처럼 보여서, 그림보다 넓게 보여 주지 않아요.
-  const zoom = Math.max(Math.min((w - PAD.left - PAD.right) / (x1 - x0), (h - PAD.top - PAD.bottom) / (y1 - y0)), w / chart.size[0], h / chart.size[1]);
-  const left = clamp((x0 + x1) / 2 - (w + PAD.left - PAD.right) / 2 / zoom, 0, chart.size[0] - w / zoom), top = clamp((y0 + y1) / 2 - (h + PAD.top - PAD.bottom) / 2 / zoom, 0, chart.size[1] - h / zoom);
-  const put = (at: Spot): XY => { const [x, y] = toChart(chart, at); return [(x - left) * zoom, (y - top) * zoom]; };
-  const inside = ([x, y]: XY) => x > EDGE && y > EDGE && x < w - EDGE && y < h - EDGE;
-
+/**
+ * 숙소와 공항, 명소를 놓아요. put은 그곳이 놓일 자리를, screen은 지금 보이는 곳을 알려 줘요. 이름은 핀과 다른 이름을 가리지 않고 화면에서 잘리지 않는 쪽에 적어요.
+ * aim이면 화면 밖에 있는 곳은 가장자리에서 방향만 알려 줘요. 움직일 수 있는 구글 지도에서는 모두 제자리에 둬요.
+ */
+export function arrange(put: (at: Spot) => XY, hotels: Spot[], airport: Place, sights: Place[], screen: Box, aim = false) {
+  const places = [airport, ...sights];
   /** 이름을 놓을 수 있는 자리들. 화면 밖에 있는 곳은 그쪽 가장자리를 따라 옮겨 가며 찾아요. */
   const tries = (place: Place): Mark[] => {
     const at = put(place.at), r = place === airport ? 12 : 4;
-    if (inside(at)) return [4, 14].flatMap((off) => WAYS.map((way) => ({ place, x: at[0], y: at[1], r, box: boxAt(place, ...at, way, way[0] && way[1] ? r * .7 + off / 2 : r + off) })));
-    const [cx, cy] = [w / 2, h / 2], [dx, dy] = [at[0] - cx, at[1] - cy], k = Math.min((cx - EDGE) / Math.abs(dx), (cy - EDGE) / Math.abs(dy)), wall = (cx - EDGE) / Math.abs(dx) <= k;
+    const [l, t, right, b] = screen, [cx, cy, w, h] = [(l + right) / 2, (t + b) / 2, (right - l) / 2 - EDGE, (b - t) / 2 - EDGE], [dx, dy] = [at[0] - cx, at[1] - cy];
+    if (!aim || (Math.abs(dx) < w && Math.abs(dy) < h)) return [4, 14].flatMap((off) => WAYS.map((way) => ({ place, x: at[0], y: at[1], r, box: boxAt(place, ...at, way, way[0] && way[1] ? r * .7 + off / 2 : r + off) })));
+    const k = Math.min(w / Math.abs(dx), h / Math.abs(dy)), wall = w / Math.abs(dx) <= k;
     return [0, 1, -1, 2, -2, 3, -3, 4, -4].map((n) => {
-      const x = clamp(cx + dx * k + (wall ? 0 : n * LINE), EDGE, w - EDGE), y = clamp(cy + dy * k + (wall ? n * LINE : 0), EDGE, h - EDGE);
+      const x = clamp(cx + dx * k + (wall ? 0 : n * LINE), cx - w, cx + w), y = clamp(cy + dy * k + (wall ? n * LINE : 0), cy - h, cy + h);
       return { place, x, y, r: 8, box: boxAt(place, x, y, [x > cx ? -1 : 1, 0], 12), turn: Math.atan2(at[1] - y, at[0] - x) * 180 / Math.PI };
     });
   };
   const options = places.map(tries), dots = options.map(([m]) => m).filter((m) => m.turn === undefined), pins = plant(hotels.map(put), dots), marks: Mark[] = [];
   const taken: Box[] = [...pins.flatMap((p) => [around([p.x, p.y], HEAD), around(p.spot, 3)]), ...dots.map((m) => around([m.x, m.y], m.r))];
+  const inner: Box = [screen[0] + 2, screen[1] + 2, screen[2] - 2, screen[3] - 2];
   // 옮길 수 있는 폭이 좁은 가장자리부터 놓아요.
   for (const l of [...options].sort((a, b) => Number(b[0].turn !== undefined) - Number(a[0].turn !== undefined))) {
-    const cost = ({ box, x, y, r, turn }: Mark) => covered(box, box) - covered(box, [2, 2, w - 2, h - 2]) + taken.reduce((sum, t) => sum + covered(box, t) + (turn === undefined ? 0 : covered(around([x, y], r), t)), 0);
+    const cost = ({ box, x, y, r, turn }: Mark) => covered(box, box) - covered(box, inner) + taken.reduce((sum, t) => sum + covered(box, t) + (turn === undefined ? 0 : covered(around([x, y], r), t)), 0);
     const best = l.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     marks[places.indexOf(best.place)] = best;
     taken.push(best.box, ...(best.turn === undefined ? [] : [around([best.x, best.y], best.r)]));
   }
-  return { view: [left, top, w / zoom, h / zoom] as const, pins, marks };
+  return { pins, marks };
+}
+
+/** 그려 둔 지도에서 숙소와 공항, 시내 명소가 w×h 화면에 모두 들어오는 자리(view)를 골라요. view는 SVG의 viewBox예요. */
+export function layout(chart: Chart, w: number, h: number, hotels: Spot[], airport: Place, sights: Place[]) {
+  const all = inTown(hotels, airport, sights).map((p) => toChart(chart, p));
+  const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])], [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // 그림 밖은 바다처럼 보여서, 그림보다 넓게 보여 주지 않아요.
+  const zoom = Math.max(Math.min((w - PAD.left - PAD.right) / (x1 - x0), (h - PAD.top - PAD.bottom) / (y1 - y0)), w / chart.size[0], h / chart.size[1]);
+  const left = clamp((x0 + x1) / 2 - (w + PAD.left - PAD.right) / 2 / zoom, 0, chart.size[0] - w / zoom), top = clamp((y0 + y1) / 2 - (h + PAD.top - PAD.bottom) / 2 / zoom, 0, chart.size[1] - h / zoom);
+  const put = (at: Spot): XY => { const [x, y] = toChart(chart, at); return [(x - left) * zoom, (y - top) * zoom]; };
+  return { view: [left, top, w / zoom, h / zoom] as const, ...arrange(put, hotels, airport, sights, [0, 0, w, h], true) };
 }
 
 const MAPS = 'https://www.google.com/maps/';

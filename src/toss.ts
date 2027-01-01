@@ -12,10 +12,10 @@ export const track = (log_name: string, params: Params = {}, how: 'click' | 'imp
   sdk?.().then(({ Analytics }) => Analytics[how]({ log_name, ...visit, ...params })).catch(() => {});
 };
 
-/** 토스 안에서는 토스가 바깥 브라우저를 열게 해요. */
-export async function openOutside(e: MouseEvent<HTMLAnchorElement>) {
-  if (!sdk) return;
-  const url = e.currentTarget.href;
+/** 토스 안에서는 토스가 바깥 브라우저를 열게 해요. 링크를 담은 상자에 달아도 돼요. */
+export async function openOutside(e: MouseEvent<HTMLElement>) {
+  const url = (e.target as Element).closest('a')?.href;
+  if (!sdk || !url) return;
   e.preventDefault();
   try {
     await (await sdk()).Device.openURL(url);

@@ -42,6 +42,23 @@ test('숙소 가격은 모아 둔 것이 있을 때 함께 올리고, 토스 앱
   for (const f of ['deals', 'stays']) assert.match(readFileSync('web/_headers', 'utf8'), new RegExp(`^/${f}\\.json\\.gz\\n  Access-Control-Allow-Origin: \\*$`, 'm'));
 });
 
+test('구글 지도 키는 사이트를 만들 때 비밀 값에서 받아 담고, 없으면 빈칸으로 둔다', () => {
+  const made = (key?: string) => {
+    const files: Record<string, string> = {}, old = process.env.GOOGLE_MAPS_KEY;
+    if (key === undefined) delete process.env.GOOGLE_MAPS_KEY; else process.env.GOOGLE_MAPS_KEY = key;
+    try { website().generateBundle!.call({ emitFile: (f) => { files[f.fileName] = f.source; } }); } finally { if (old === undefined) delete process.env.GOOGLE_MAPS_KEY; else process.env.GOOGLE_MAPS_KEY = old; }
+    return JSON.parse(files['map-key.json']);
+  };
+  // 비밀 값에 줄바꿈이 섞여 들어가도 키만 남겨요.
+  assert.deepEqual([made('abc\n'), made('')], [{ key: 'abc' }, { key: '' }]);
+  assert.deepEqual(made(), { key: '' });
+  // 토스 앱도 웹사이트에서 키를 받아요.
+  assert.match(readFileSync('web/_headers', 'utf8'), /^\/map-key\.json\n  Access-Control-Allow-Origin: \*$/m);
+  const steps = readFileSync('.github/workflows/refresh.yml', 'utf8').split(/^      - /m).filter((s) => s.includes('npm run build:web'));
+  assert.equal(steps.length, 2);
+  for (const s of steps) assert.ok(s.includes('GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}'), s);
+});
+
 test('첫 HTML은 지금 스타일에 있는 모양만 쓴다', () => {
   const html = website().transformIndexHtml!(readFileSync('index.html', 'utf8')), css = readFileSync('src/style.css', 'utf8');
   // 머리글이 화면 끝까지 이어지려면 폭을 정하는 상자가 머리글 안에 있어야 해요.

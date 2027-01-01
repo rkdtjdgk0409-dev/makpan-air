@@ -25,7 +25,7 @@ npm run stickers       # 스티커 그림 다시 만들기 (src/stickers/)
 1. API 서버를 HTTPS로 배포하고, `ALLOWED_ORIGINS`에 `https://makpan-air.apps.tossmini.com,https://makpan-air.private-apps.tossmini.com`을 넣어요. 앞은 출시한 앱, 뒤는 QR로 여는 테스트의 [주소](https://techchat-apps-in-toss.toss.im/t/webview-storage-cors/4673)예요.
 2. 콘솔에 앱을 등록할 때 appName을 `makpan-air`로, 앱 이름을 `막판항공권`으로 적어요. appName은 등록한 뒤에 바꿀 수 없어요. 다른 이름을 쓰려면 등록하기 전에 `apps-in-toss.config.ts`의 `appName`과 `index.html`, `src/App.tsx`의 이름을 함께 바꿔요. 로고와 콘솔에 넣을 글은 `store/`에 있어요.
 3. `npm run build`로 만든 `makpan-air.ait`를 콘솔에 올려요. 앱은 열 때마다 웹사이트의 최신 표(`deals.json.gz`)를, 숙소가 나오는 화면에서는 숙소 가격(`stays.json.gz`)도 받아서, 가격을 바꾸려고 새로 올릴 필요는 없어요. 웹사이트 주소가 바뀌면 `vite.config.ts`의 `SITE`를 고치고 새로 올려요. 검색 서버를 쓸 때만 `VITE_API_BASE=https://내-서버`를 붙여요.
-4. 검토를 요청하려면 토스 앱에서 QR로 한 번은 열어 봐야 해요. 이때 저장, 보내기, 파는 곳으로 나가기, 숙소 열기, 구글 지도 열기를 눌러 봐요. 이 다섯 가지는 토스 SDK를 써서 브라우저로는 다 확인할 수 없어요. 보낸 링크(`intoss://`)는 출시한 뒤에만 열려요.
+4. 검토를 요청하려면 토스 앱에서 QR로 한 번은 열어 봐야 해요. 이때 저장, 보내기, 파는 곳으로 나가기, 숙소 열기, 구글 지도 열기를 눌러 보고, 다낭 표의 숙소 지도에 구글 지도가 나오는지도 봐요. 모두 토스 앱 안에서만 제대로 확인할 수 있어요. 보낸 링크(`intoss://`)는 출시한 뒤에만 열려요.
 5. 출시한 다음 날부터 콘솔의 [핵심 지표](https://developers-apps-in-toss.toss.im/guide/analytics/conversion-metrics)에서 `open_seller`(파는 곳으로 나간 횟수) 이벤트를 전환 지표로 골라요. 토스는 전환율과 다시 찾아온 비율을 보고 [추천할 앱](https://developers-apps-in-toss.toss.im/guide/exposure)을 정해요.
    - 앱이 남기는 이벤트는 `search`, `open_deal`, `save`, `save_condition`, `compare`, `open_seller`, `after_seller`(다녀온 뒤 "예약했어요"나 "마감됐어요"), `show_stays`, `open_stay`, `open_map`(숙소 지도에서 구글 지도로 나감)이에요. 숙소를 누른 비율은 `open_stay`를 `show_stays`로 나눠요.
    - 이벤트마다 `search_id`(검색 한 번)와 `entry`(들어온 길)가 붙어요. 검색부터 파는 곳으로 나가기까지 어디서 멈추는지, 예산과 인원에 따라 어떻게 다른지 이어서 볼 수 있어요. 웹사이트에서는 아무것도 남기지 않아요.
@@ -54,6 +54,9 @@ GitHub의 [예약 실행](https://docs.github.com/en/actions/reference/workflows
 
 - 저장소는 공개여야 해요. 비공개는 무료 시간이 월 2,000분이라, 비공개일 때는 손으로 부른 실행만 돌아요.
 - 저장소 Settings의 Secrets and variables → Actions에 `CLOUDFLARE_API_TOKEN`(권한은 Workers Scripts 편집), `CLOUDFLARE_ACCOUNT_ID`, `DISPATCH_TOKEN`(이 저장소만 고른 GitHub 토큰, 권한은 Actions 읽고 쓰기)을 넣어요. 열쇠는 코드나 대화에 붙이지 않아요.
+- 숙소 지도를 구글 지도로 띄우려면 `GOOGLE_MAPS_KEY`도 넣어요. 사이트를 만들 때 `map-key.json`에 담기고, 웹사이트와 토스 앱이 함께 받아 가요. 그래서 비밀 값을 넣거나 지우면 다음에 사이트가 올라갈 때 켜지고 꺼지고, 토스 앱은 새로 올리지 않아도 돼요.
+  - 구글 클라우드에서 결제 계정을 만들고 [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript/get-api-key)를 켠 다음 키를 만들어요. 브라우저에서 누구나 볼 수 있는 값이라, 쓸 수 있는 API는 이것 하나로, 쓸 수 있는 곳은 `https://*.makpanhub.workers.dev/*`, `https://makpan-air.apps.tossmini.com/*`, `https://makpan-air.private-apps.tossmini.com/*`로 제한해요.
+  - [요금](https://developers.google.com/maps/billing-and-pricing/pricing)은 지도를 한 번 띄울 때마다 세고, 한 달에 1만 번까지 무료예요. 하루 한도를 300으로 낮춰 두면 넘지 않아요. 한도를 넘은 날에는 그려 둔 지도가 대신 나와요.
 - 넣은 뒤 Actions에서 "가격 새로 모으기"를 한 번 손으로 실행하면 사이트가 올라가고 타이머(`makpan-timer`)가 설치돼요.
 - 간격은 `server/store.ts`의 `EVERY`, 타이머 시각은 `cron/wrangler.jsonc`에서 바꿔요. 타이머를 바꾼 뒤에는 손으로 한 번 더 실행해요.
 
@@ -83,7 +86,7 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 | 제주닷컴 | 수집, 일반 항공권. 국내선이에요. 프로그램이 쓰라고 공개한 [검색 도구](https://www.jeju.com/llms.txt)로 날짜마다 싼 표를 30개까지 찾아요. 왕복은 가는 편과 오는 편을 따로 팔아서 두 값을 더해요. 김포와 부산에서 제주로 가는 노선은 30일 치, 나머지는 7일이나 14일 치예요. |
 | 마이리얼트립 | 수집, 일반 항공권. 프로그램이 쓰라고 공개한 [검색 도구](https://news.hada.io/topic?id=28372)를 써요. 날짜별 최저가 달력으로 싼 날을 고른 다음, 그 날짜의 실제 가격과 시각, 남은 좌석을 찾아요. 1분에 여섯 번쯤만 답해서 한 번에 달력 80개와 검색 80개까지만 묻고, 다음에 돌릴 때 이어서 물어요. 달력 값은 땡처리 표와 견줄 때도 써요. |
 | 마이리얼트립 숙소 | 수집. 항공권과 같은 [검색 도구](https://mcp-servers.myrealtrip.com/mcp)로, 다낭 땡처리 표의 날짜에 맞는 숙소와 두 명이 쓰는 방 하나의 값을 찾아요. 45일 안에 떠나는 표까지, 날짜마다 반나절에 한 번 물어요. 평점 4.3과 후기 30개가 넘는 호텔, 리조트, 콘도 가운데 가장 싼 곳의 2.2배까지만 남겨요. |
-| Overture Maps | 숙소 지도의 땅, 물, 도로. [공개 자료](https://docs.overturemaps.org/attribution/)를 한 번 받아 그려 두었고(`scripts/map.py`), 앱이 따로 받지는 않아요. 대부분 OpenStreetMap에서 온 자료예요. |
+| Overture Maps | 구글 지도를 못 쓸 때 대신 보여 주는 지도의 땅, 물, 도로. [공개 자료](https://docs.overturemaps.org/attribution/)를 한 번 받아 그려 두었고(`scripts/map.py`), 앱이 따로 받지는 않아요. 대부분 OpenStreetMap에서 온 자료예요. |
 | Kiwi.com | 수집, 일반 항공권. 프로그램이 쓰라고 공개한 [검색 도구](https://www.kiwi.com/ag/pages/mcp/)로 노선마다 싼 왕복을 찾아요. 많이 가는 도시는 4주를 한 주씩, 나머지는 한 달, 유럽과 미주는 두 달을 봐요. 해외 여행사예요. |
 | 제주항공 | 수집, 일반 항공권. 홈페이지 최저가 달력에서 90일 치 편도 최저가와, 가장 싸게 돌아오는 날을 고른 왕복 값을 만들어요. 비행 시간은 없어요. 외국에서 떠나는 편은 그 나라 돈으로 답할 때가 있어서 원화로 온 답만 써요. 왕복 값이 안 온 노선은 하루 안에 모은 왕복 표를 이어 쓰고, 그것도 없으면 편도 표만 있어요. 첫 화면의 추천 항공권도 가져와요. |
 | 모두투어 | 자동 접속을 차단(403)해서 가격을 가져오지 않아요. 검색 결과 맨 아래에 땡처리 페이지 링크를 둬요. |
@@ -153,8 +156,10 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 - 새벽에 내리거나 새벽에 떠나는 표는 어느 밤부터 방을 잡을지 먼저 고르게 하고, 고를 때마다 1인 합계가 바뀌어요. 비행 시각을 모르는 표에는 합계를 적지 않아요.
 - 출발 미확정 표에는 무료로 취소되는 방만 추천해요. 항공권과 숙소는 따로 예약한다고 적어요.
 - 숙소 세 곳 바로 아래에는 숙소와 공항, 명소를 함께 표시한 지도를 둬요(`StayMap.tsx`). 핀의 번호는 숙소 카드의 번호와 같고, 고른 곳은 구글 지도로 열거나 길찾기로 이어져요. 숙소는 [구글이 권하는 대로](https://developers.google.com/maps/documentation/urls/get-started) 이름과 주소로 찾고, 길찾기는 좌표로 열어서 이름을 못 찾아도 자리는 맞아요.
-- 지도는 구글 지도가 아니라 공개 지도 자료로 그려 둔 그림이에요. 구글 지도를 화면에 넣으려면 [구글 키와 결제 카드](https://developers.google.com/maps/billing-and-pricing/pricing)가 필요하고, 토스 미니앱에서는 [iframe을 쓸 수 없어요](https://techchat-apps-in-toss.toss.im/t/iframe/2574). 지도 아래의 출처는 [자료의 사용 조건](https://www.openstreetmap.org/copyright)이라 지우면 안 돼요.
-- 도시를 더하려면 `shared/stays.ts`의 `STAY_CITIES`에 공항과 명소를 적고, `scripts/map.py`로 지도 그림을 만들어요(쓰는 법은 파일 첫머리에 있어요). 그림이 빠지면 테스트가 알려 줘요. 가격을 모으지 않는 도시는 새벽에 도착할 때 언제부터 방이 필요한지만 알려요.
+- 지도는 구글 지도예요(`google.ts`). 지도까지 내려온 사람에게만 띄우고, 다른 표로 옮겨 가도 만들어 둔 것을 돌려써서 띄운 횟수를 아껴요. 멀리서 볼 때는 구글의 가게와 장소 이름을 숨기고, 가까이 확대하면 다시 보여 줘요. 한 손가락으로는 화면이 움직이고 두 손가락으로 지도가 움직여요.
+- 키가 없거나, 하루 한도를 넘거나, 10초 안에 지도가 안 나오면 공개 지도 자료로 그려 둔 지도를 대신 보여 줘요. 구글의 [약관](https://cloud.google.com/maps-platform/terms)이 다른 지도와 나란히 쓰지 못하게 해서, 두 지도를 한 화면에 함께 두지 않아요. 지도 아래에 적는 구글의 약관과 그려 둔 지도의 [출처](https://www.openstreetmap.org/copyright)는 지우면 안 돼요.
+- 토스 미니앱에서 [iframe은 쓸 수 없지만](https://techchat-apps-in-toss.toss.im/t/iframe/2574), 지도 프로그램을 [불러와 쓰는 것은 돼요](https://techchat-apps-in-toss.toss.im/t/webview-sdk-script/5189).
+- 도시를 더하려면 `shared/stays.ts`의 `STAY_CITIES`에 공항과 명소를 적고, `scripts/map.py`로 대신 보여 줄 지도를 그려요(쓰는 법은 파일 첫머리에 있어요). 그림이 빠지면 테스트가 알려 줘요. 가격을 모으지 않는 도시는 새벽에 도착할 때 언제부터 방이 필요한지만 알려요.
 
 저장과 비교
 - 저장한 표(30개까지)와 저장한 조건(5개까지)은 이 기기에만 남아요. 표에는 저장한 뒤로 가격이 얼마나 바뀌었는지, 조건에는 지난번에 본 뒤로 새로 나온 표가 몇 개인지 적어요. 메일이나 알림을 보내지 않으니 "알림"이라고 쓰지 않아요.
@@ -170,5 +175,5 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 
 - `shared/` 검색 규칙, 연차와 숙소 날짜 계산, 공항, 타입 (화면과 서버가 같이 써요)
 - `server/` 수집기와 검색 API (`/api/overview` 첫 화면 요약, `/api/search` 검색 결과, `/api/deals?id=…` 저장하거나 공유받은 표, `/api/check?id=…` 그 표의 지금 값, `/api/health` 판매처별 상태). 숙소 가격은 `stays.ts`가 모아요
-- `src/` 미니앱 화면. `App.tsx`가 화면 이동, `nav.ts`가 뒤로가기와 스크롤 위치, `view.ts`가 주소에 담는 조건, `toss.ts`가 토스 SDK, `kept.ts`가 저장한 표와 조건을 맡아요. 계산은 화면과 떼어 `filter.ts`, `budget.ts`, `shelves.ts`, `daily.ts`, `relax.ts`, `compare.ts`, `map.ts`에 둬요
+- `src/` 미니앱 화면. `App.tsx`가 화면 이동, `nav.ts`가 뒤로가기와 스크롤 위치, `view.ts`가 주소에 담는 조건, `toss.ts`가 토스 SDK, `kept.ts`가 저장한 표와 조건을 맡아요. 계산은 화면과 떼어 `filter.ts`, `budget.ts`, `shelves.ts`, `daily.ts`, `relax.ts`, `compare.ts`, `map.ts`에 둬요. 구글 지도는 `google.ts`가 띄워요
 - `scripts/` 스티커 그림과 숙소 지도 그림

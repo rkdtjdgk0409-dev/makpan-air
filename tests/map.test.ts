@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CITIES } from '../shared/places.ts';
 import { distance, STAY_CITIES, type Spot } from '../shared/stays.ts';
-import { layout, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
+import { arrange, GAP, inTown, layout, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
 
 const chartOf = (city: string): Chart => JSON.parse(readFileSync(new URL(`../src/maps/${CITIES.find((c) => c.city === city)!.codes[0]}.json`, import.meta.url), 'utf8'));
 const danang = chartOf('다낭'), { airport, sights } = STAY_CITIES.다낭;
@@ -65,6 +65,33 @@ test('핀은 명소의 점을, 명소 이름은 핀과 다른 이름을 가리�
       for (const p of pins) assert.ok(!crosses(a, [p.x - 14, p.y - 14, p.x + 14, p.y + 14]), name);
       for (const [j, b] of boxes.entries()) assert.ok(i === j || !crosses(a, b), `${name} ${marks[j].place.name}`);
     }
+  }
+});
+/** 구글 지도처럼 놓아 봐요. 확대 단계는 정수라서 시내가 다 들어가는 가장 가까운 단계를 골라요. move는 지도를 옮긴 거리예요. */
+function google(l: Spot[], w: number, h: number, zoom?: number, move = 0) {
+  const world = ([lat, lng]: Spot) => [256 * (.5 + lng / 360), 128 * (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI)], all = inTown(l, airport, sights).map(world);
+  const [[x0, x1], [y0, y1]] = [0, 1].map((n) => [Math.min(...all.map((p) => p[n])), Math.max(...all.map((p) => p[n]))]);
+  const z = zoom ?? Math.floor(Math.log2(Math.min((w - GAP.left - GAP.right) / (x1 - x0), (h - GAP.top - GAP.bottom) / (y1 - y0)))), k = 2 ** z;
+  const put = (at: Spot): [number, number] => { const [x, y] = world(at); return [(x - (x0 + x1) / 2) * k + (w + GAP.left - GAP.right) / 2 + move, (y - (y0 + y1) / 2) * k + (h + GAP.top - GAP.bottom) / 2]; };
+  return { z, put, ...arrange(put, l, airport, sights, [0, 0, w, h]) };
+}
+test('구글 지도 위에서는 먼 명소도 제자리에 두고, 지도를 옮겨도 이름이 핀과 다른 이름을 가리지 않는다', () => {
+  for (const [zoom, move] of [[13, 0], [14, 0], [16, 0], [13, -700]]) for (const l of [hotels, near, market]) {
+    const { put, pins, marks } = google(l, 350, 300, zoom, move), boxes = marks.map((m) => m.box);
+    for (const [i, p] of [airport, ...sights].entries()) assert.deepEqual([marks[i].place, marks[i].x, marks[i].y, marks[i].turn], [p, ...put(p.at), undefined]);
+    for (const [i, a] of boxes.entries()) {
+      for (const p of pins) assert.ok(!crosses(a, [p.x - 14, p.y - 14, p.x + 14, p.y + 14]), `${zoom} ${marks[i].place.name}`);
+      for (const [j, b] of boxes.entries()) assert.ok(i === j || !crosses(a, b), `${zoom} ${marks[i].place.name} ${marks[j].place.name}`);
+    }
+  }
+});
+test('구글 지도의 첫 화면에는 시내 명소의 이름까지 잘리지 않고 나온다', () => {
+  for (const [w, h] of [[280, 300], [320, 300], [335, 300], [350, 301], [440, 360]]) for (const l of [hotels, near, market]) {
+    const { z, pins, marks } = google(l, w, h);
+    // 360px 휴대폰부터는 한 단계 더 가까이 보여요.
+    if (w >= 320) assert.equal(z, 13, `${w}`);
+    for (const { place, box: [left, top, right, bottom] } of marks.filter((m) => !m.place.far)) assert.ok(left >= 0 && top >= 0 && right <= w && bottom <= h, `${w} ${place.name}`);
+    for (const p of pins) assert.ok(p.x >= 14 && p.y >= 14 && p.x <= w - 14 && p.y <= h - 14, `${w} ${p.x} ${p.y}`);
   }
 });
 test('구글 지도 주소는 키 없이 여는 공식 형식이다', () => {

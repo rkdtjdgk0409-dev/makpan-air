@@ -3,7 +3,7 @@ import { addDays, diffDays } from './dates.ts';
 
 /** 지도 위의 한 점 */
 export type Spot = [lat: number, lng: number];
-/** 지도에 이름을 적는 곳. query는 구글 지도에서 찾을 이름이고, far는 시내에서 멀어 가장자리에 방향만 적는 곳이에요. */
+/** 지도에 이름을 적는 곳. query는 구글 지도에서 찾을 이름이고, far는 시내에서 멀어 처음 보이는 곳에는 담지 않는 곳이에요. */
 export interface Place { name: string; at: Spot; query: string; far?: true }
 /**
  * 숙소 가격을 모으는 도시와, 숙소 지도에 함께 표시할 공항과 명소. 명소는 넣은 순서대로 자리를 잡아서 많이 가는 곳을 앞에 둬요.

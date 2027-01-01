@@ -64,6 +64,8 @@ jobs:
         run: node server/refresh.ts hanatour onlinetour
       - name: 사이트 만들기
         if: steps.fast.outputs.publish == 'true'
+        env:
+          GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
         run: npm run build:web
       - name: 사이트에 올리기
         if: steps.fast.outputs.publish == 'true' && env.SITE_READY == 'true'
@@ -78,6 +80,8 @@ jobs:
         run: node server/refresh.ts ttang ybtour myrealtrip jejudotcom jejuair kiwi
       - name: 사이트 만들기
         if: steps.rest.outputs.publish == 'true'
+        env:
+          GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
         run: npm run build:web
       - name: 사이트에 올리기
         if: steps.rest.outputs.publish == 'true' && env.SITE_READY == 'true'
