@@ -7,7 +7,7 @@ import { parseQuery, toParams } from '../shared/query.ts';
 import { firstBudget, inBudget, priceRange, showcase, sureFirst } from '../src/budget.ts';
 import { shelves } from '../src/shelves.ts';
 import { applyFilter, conditions, NO_FILTER, sorted } from '../src/filter.ts';
-import { basis, checked, dawnNote, guide, man, outdated, shareText, stayWhy, versus, whenLines } from '../src/format.ts';
+import { basis, checked, dawnNote, guide, man, outdated, shareText, staySums, stayWhy, versus, whenLines } from '../src/format.ts';
 import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeCond, toggleCond, togglePick } from '../src/kept.ts';
 import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
 import { nightsOf } from '../shared/stays.ts';
@@ -191,6 +191,12 @@ test('새벽에 내리거나 떠나는 표는 현지 날짜로 알려 주고, �
     ['1.3(일) 새벽 도착 · 1.5(화) 새벽 현지 출발', '1.5(화) 새벽 현지 출발', '', '']);
   assert.equal(checked('2026-12-31T12:10:13Z'), '12.31 21:10 확인');
 });
+test('숙소 값은 1박, 묵는 동안, 항공권과 합친 1인 값을 나란히 적는다', () => {
+  assert.deepEqual(staySums(3, 119931, 518900), [['1박', '39,977원'], ['3박', '119,931원'], ['항공권과 합치면 1인', '518,900원']]);
+  // 하룻밤이면 1박 값과 묵는 동안의 값이 같아서 한 번만 적어요.
+  assert.deepEqual(staySums(1, 80000, 480000), [['1박', '80,000원'], ['항공권과 합치면 1인', '480,000원']]);
+});
+
 test('숙소를 그 날짜로 잡은 까닭은 새벽에 오가거나 시각을 모를 때만 적는다', () => {
   const at = (o: Partial<Deal>) => { const n = nightsOf(byId([deal({ id: 'x', ...o })], ['x'], today)[0]); return n && stayWhy(n); };
   const day = { out: { dep: '09:00', arr: '12:00' }, back: { dep: '13:00' } }, early = { dep: '20:55', arr: '00:20', arrDayOffset: 1 }, leave = { dep: '01:20' };

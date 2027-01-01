@@ -32,7 +32,10 @@ const website: Plugin = {
     // 토스 앱이 받아 가는 최신 표. 이름이 바뀌지 않게 한 벌 더 둬요(다른 주소에서 받게 하는 것은 web/_headers).
     this.emitFile({ type: 'asset', fileName: 'deals.json.gz', source: readFileSync('data/deals.json.gz') });
     // 구글 지도 키. 어차피 브라우저에 보이는 값이라 주소 제한으로 지켜요. 토스 앱도 이 파일을 받아서, 비밀 값만 넣거나 지우면 앱을 새로 올리지 않고 켜고 꺼요.
-    this.emitFile({ type: 'asset', fileName: 'map-key.json', source: JSON.stringify({ key: process.env.GOOGLE_MAPS_KEY?.trim() ?? '' }) });
+    // 누구나 여는 파일이라, 비밀번호 같은 것을 잘못 붙여 넣어도 나가지 않게 키 모양일 때만 담아요.
+    const key = process.env.GOOGLE_MAPS_KEY?.trim() ?? '', right = /^AIza[\w-]{35}$/.test(key);
+    if (key && !right) console.warn('::warning::GOOGLE_MAPS_KEY가 구글 키 모양이 아니라서 싣지 않았어요. 빠지거나 바뀐 글자가 있는지 보세요.');
+    this.emitFile({ type: 'asset', fileName: 'map-key.json', source: JSON.stringify({ key: right ? key : '' }) });
     this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n` });
     // 도시별 검색 페이지와 사이트맵
     const { deals } = JSON.parse(gunzipSync(readFileSync('data/deals.json.gz')).toString());

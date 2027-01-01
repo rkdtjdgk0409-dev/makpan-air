@@ -5,7 +5,7 @@ import { cityOf, place } from '../shared/places.ts';
 import { short } from '../shared/dates.ts';
 import { distance, nightsOf, pickStays, roomsFor, stayLink, stayPath, type Choice, type Found } from '../shared/stays.ts';
 import { PREVIEW, useRelay } from './api.ts';
-import { checked, stayWhy, won } from './format.ts';
+import { checked, staySums, stayWhy } from './format.ts';
 import { dots } from './Row.tsx';
 import { askKey, StayMap } from './StayMap.tsx';
 import { Icon } from './Sticker.tsx';
@@ -20,12 +20,12 @@ export function useRooms(h: Hit, q: Query, today: string) {
   const people = q.adult + q.child, rooms = roomsFor(q);
   /** 항공권은 사람 수만큼, 방은 방 수만큼 더해서 한 사람 몫으로 나눠요. */
   const each = (total: number) => Math.round((h.price * people + total * rooms) / people / 100) * 100;
-  return { now, state: found === undefined ? 'asking' : !found ? 'failed' : picks.length ? 'ok' : 'none', retry, rooms, each, at: found?.at, picks } as const;
+  return { now, state: found === undefined ? 'asking' : !found ? 'failed' : picks.length ? 'ok' : 'none', retry, people, rooms, each, at: found?.at, picks } as const;
 }
 type Rooms = ReturnType<typeof useRooms>;
 
 export function StaySection({ h, q, stay }: { h: Hit; q: Query; stay: Rooms }) {
-  const { now, state, retry, rooms, each, at, picks } = stay, city = cityOf(h.to), box = useRef<HTMLElement>(null), [seen, see] = useState(false);
+  const { now, state, retry, people, rooms, each, at, picks } = stay, city = cityOf(h.to), box = useRef<HTMLElement>(null), [seen, see] = useState(false);
   useEffect(askKey, []);
   // 숙소가 화면에 보인 것까지 세어야, 본 사람 가운데 몇이 눌렀는지 알 수 있어요.
   useEffect(() => {
@@ -52,14 +52,14 @@ export function StaySection({ h, q, stay }: { h: Hit; q: Query; stay: Rooms }) {
                   <b>{p.name}<Icon name="out" size={16} /></b>
                   <span>{dots([p.grade, p.area, `평점 ${p.rating}`, `후기 ${p.reviews.toLocaleString('ko-KR')}개`])}</span>
                   <span>{dots([p.where && `공항에서 ${distance(p.where.at, AIRPORT_AT[h.to])}km`, p.where?.checkIn && `입실 ${p.where.checkIn}부터`, p.free && '무료취소 되는 방 있음'])}</span>
-                  <span className="sum"><b>{won(p.total * rooms)}</b> 방 {rooms}개 {now.nights}박</span>
-                  {!now.unsure && <span className="sum"><b>1인 {won(each(p.total))}</b> 항공권까지 더한 값</span>}
+                  <span className="sums">{staySums(now.nights, p.total * rooms, each(p.total)).map(([name, sum]) => <span key={name}>{name} <b>{sum}</b></span>)}</span>
                 </a></li>
             ))}
           </ul>
+          <p className="hint">{now.nights > 1 ? `1박과 ${now.nights}박은` : '1박은'} 세금을 더한 2인실 {rooms}개 값이고, 1인 값은 방값을 {people > 1 ? `${people}명이 나눠` : '그대로'} 항공권에 더한 거예요.</p>
           <StayMap to={h.to} picks={picks} seen={seen} />
           <p className="hint">숙소는 마이리얼트립에서 따로 예약해요. 항공권과 묶인 상품이 아니라서, 항공편이 취소돼도 숙소는 따로 취소해야 해요. 항공권 예약이 확정된 다음에 잡으세요.</p>
-          <p className="hint">세금을 더한 두 명 방 가격이에요. {at && `${checked(at)}했어요. `}취소 기한과 새벽 입실은 마이리얼트립에서 확인하세요.</p>
+          <p className="hint">{at && `숙소 가격은 ${checked(at)}했어요. `}취소 기한과 새벽 입실은 마이리얼트립에서 확인하세요.</p>
         </>}
     </section>
   );

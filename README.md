@@ -54,7 +54,7 @@ GitHub의 [예약 실행](https://docs.github.com/en/actions/reference/workflows
 
 - 저장소는 공개여야 해요. 비공개는 무료 시간이 월 2,000분이라, 비공개일 때는 손으로 부른 실행만 돌아요.
 - 저장소 Settings의 Secrets and variables → Actions에 `CLOUDFLARE_API_TOKEN`(권한은 Workers Scripts 편집), `CLOUDFLARE_ACCOUNT_ID`, `DISPATCH_TOKEN`(이 저장소만 고른 GitHub 토큰, 권한은 Actions 읽고 쓰기)을 넣어요. 열쇠는 코드나 대화에 붙이지 않아요.
-- 숙소 지도를 구글 지도로 띄우려면 `GOOGLE_MAPS_KEY`도 넣어요. 사이트를 만들 때 `map-key.json`에 담기고, 웹사이트와 토스 앱이 함께 받아 가요. 그래서 비밀 값을 넣거나 지우면 다음에 사이트가 올라갈 때 켜지고 꺼지고, 토스 앱은 새로 올리지 않아도 돼요.
+- 숙소 지도를 구글 지도로 띄우려면 `GOOGLE_MAPS_KEY`도 넣어요. 사이트를 만들 때 `map-key.json`에 담기고, 웹사이트와 토스 앱이 함께 받아 가요. 그래서 비밀 값을 넣거나 지우면 다음에 사이트가 올라갈 때 켜지고 꺼지고, 토스 앱은 새로 올리지 않아도 돼요. 누구나 여는 파일이라, 구글 키 모양(`AIza`로 시작하는 39글자)이 아니면 싣지 않고 실행 기록에 경고만 남겨요.
   - 구글 클라우드에서 결제 계정을 만들고 [Maps JavaScript API](https://developers.google.com/maps/documentation/javascript/get-api-key)를 켠 다음 키를 만들어요. 브라우저에서 누구나 볼 수 있는 값이라, 쓸 수 있는 API는 이것 하나로, 쓸 수 있는 곳은 `https://*.makpanhub.workers.dev/*`, `https://makpan-air.apps.tossmini.com/*`, `https://makpan-air.private-apps.tossmini.com/*`로 제한해요.
   - [요금](https://developers.google.com/maps/billing-and-pricing/pricing)은 지도를 한 번 띄울 때마다 세고, 한 달에 1만 번까지 무료예요. 하루 한도를 300으로 낮춰 두면 넘지 않아요. 한도를 넘은 날에는 다낭은 그려 둔 지도가, 다른 도시는 구글 지도로 가는 단추만 나와요.
 - 넣은 뒤 Actions에서 "가격 새로 모으기"를 한 번 손으로 실행하면 사이트가 올라가고 타이머(`makpan-timer`)가 설치돼요.
@@ -163,7 +163,8 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 
 숙소
 - 표 화면의 첫머리에는 "숙소까지 더하면 1인 얼마부터" 한 줄만 두고, 숙소 세 곳(싼 열 곳 가운데 가장 싼 곳, 후기가 많은 곳, 평이 좋은 곳)은 그 아래에 둬요. 나가기 전에 막아서는 팝업과 광고 배너는 쓰지 않아요.
-- 숙박일은 고르게 하지 않고 비행 시각에 맞춰 정해요(`nightsOf`). 새벽 5시 전에 내리면 전날 밤부터, 새벽 4시 전에 떠나면 그 전날까지 잡고, 까닭을 한 줄로 적어요. 도착 시각을 모르는 표에는 합계를 적지 않아요. 편도와 날짜를 고르는 표에는 숙소가 나오지 않아요.
+- 숙박일은 고르게 하지 않고 비행 시각에 맞춰 정해요(`nightsOf`). 새벽 5시 전에 내리면 전날 밤부터, 새벽 4시 전에 떠나면 그 전날까지 잡고, 까닭을 한 줄로 적어요. 편도와 날짜를 고르는 표에는 숙소가 나오지 않아요.
+- 숙소 카드에는 1박 값, 묵는 동안의 값, 항공권과 합친 1인 값을 나란히 적어요(`staySums`). 도착 시각을 모르는 표는 며칠 묵을지 확실하지 않아서, 숙소 위에 언제 내리는 것으로 봤는지 적고 표 화면 첫머리의 한 줄은 빼요.
 - 출발 미확정 표에는 무료로 취소되는 방만 추천해요. 항공권과 숙소는 따로 예약한다고 적어요.
 - 숙소를 기다리는 동안은 빈 칸을, 못 받으면 "다시 찾기"를 보여 줘요. 항공권은 숙소를 기다리지 않아요.
 - 숙소 세 곳 바로 아래에는 숙소와 공항, 명소를 함께 표시한 지도를 둬요(`StayMap.tsx`). 핀의 번호는 숙소 카드의 번호와 같고, 고른 곳은 구글 지도로 열거나 길찾기로 이어져요. 숙소는 [구글이 권하는 대로](https://developers.google.com/maps/documentation/urls/get-started) 이름과 주소로 찾고, 길찾기는 좌표로 열어서 이름을 못 찾아도 자리는 맞아요.

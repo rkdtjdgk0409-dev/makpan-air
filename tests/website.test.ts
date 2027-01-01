@@ -39,16 +39,21 @@ test('토스 앱도 웹사이트의 최신 표를 받을 수 있다', () => {
   assert.match(readFileSync('web/_headers', 'utf8'), /^\/deals\.json\.gz\n  Access-Control-Allow-Origin: \*$/m);
 });
 
-test('구글 지도 키는 사이트를 만들 때 비밀 값에서 받아 담고, 없으면 빈칸으로 둔다', () => {
+test('구글 지도 키는 사이트를 만들 때 비밀 값에서 받아 담고, 없거나 키 모양이 아니면 빈칸으로 둔다', (t) => {
   const made = (key?: string) => {
     const files: Record<string, string> = {}, old = process.env.GOOGLE_MAPS_KEY;
     if (key === undefined) delete process.env.GOOGLE_MAPS_KEY; else process.env.GOOGLE_MAPS_KEY = key;
     try { website().generateBundle!.call({ emitFile: (f) => { files[f.fileName] = f.source; } }); } finally { if (old === undefined) delete process.env.GOOGLE_MAPS_KEY; else process.env.GOOGLE_MAPS_KEY = old; }
     return JSON.parse(files['map-key.json']);
   };
-  // 비밀 값에 줄바꿈이 섞여 들어가도 키만 남겨요.
-  assert.deepEqual([made('abc\n'), made('')], [{ key: 'abc' }, { key: '' }]);
-  assert.deepEqual(made(), { key: '' });
+  // 비밀 값에 줄바꿈이 섞여 들어가도 키만 남겨요. 아래 키는 지어낸 거예요.
+  const key = `AIza${'Sy_-9'.repeat(7)}`;
+  assert.deepEqual([made(`${key}\n`), made(''), made()], [{ key }, { key: '' }, { key: '' }]);
+  // 누구나 여는 파일이라, 잘못 붙여 넣은 비밀번호나 글자가 바뀐 키는 싣지 않아요.
+  const said = t.mock.method(console, 'warn', () => {});
+  assert.deepEqual([made(key.replace('AI', 'Al')), made(key.replace('9', '&')), made(key.slice(1)), made('비밀번호')], Array(4).fill({ key: '' }));
+  assert.equal(said.mock.callCount(), 4);
+  assert.ok(said.mock.calls.every(({ arguments: [l] }) => /GOOGLE_MAPS_KEY/.test(l) && !/za|비밀번호/.test(l)));
   // 토스 앱도 웹사이트에서 키를 받아요.
   assert.match(readFileSync('web/_headers', 'utf8'), /^\/map-key\.json\n  Access-Control-Allow-Origin: \*$/m);
   const steps = readFileSync('.github/workflows/refresh.yml', 'utf8').split(/^      - /m).filter((s) => s.includes('npm run build:web'));

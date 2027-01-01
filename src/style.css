@@ -342,11 +342,12 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .stays a > b { font-size: 17px; line-height: 1.35; }
 .stays a > b .icon { display: inline-block; margin-left: 4px; color: var(--sub); vertical-align: -2px; }
 .stays span { font-size: 14px; color: var(--sub); }
-.stays .sum b { font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.stays .sum { margin-top: 5px; }
-.stays .sum + .sum { margin-top: 0; }
+.stays .sums { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.stays .sums span { display: grid; font-size: 13px; white-space: nowrap; }
+.stays .sums b { font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stays .sums span:last-child b { color: var(--deep); }
 .stays em i { display: inline-grid; place-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--blue); color: #fff; font-style: normal; font-size: 12px; line-height: 1; }
-.ghost.stay { height: 168px; margin-top: 10px; border-radius: 12px; }
+.ghost.stay { height: 176px; margin-top: 10px; border-radius: 12px; }
 .ghost.stay:first-of-type { margin-top: 14px; }
 /* 숙소 지도. 자리는 src/map.ts가 재요. */
 .where { margin-top: 22px; }

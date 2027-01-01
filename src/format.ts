@@ -36,6 +36,12 @@ export const stayWhy = (n: Nights) => (n.unsure ? [`도착 시각을 몰라서 $
   n.early && '예약할 때 새벽에 도착한다고 적어 주세요.',
 ]).filter(Boolean).join(' ');
 
+/** 숙소 카드에 나란히 적는 값. stay는 묵는 동안의 방값, each는 항공권과 합쳐 한 사람이 내는 값이에요. */
+export function staySums(nights: number, stay: number, each: number) {
+  const night: [string, number] = ['1박', stay / nights], all: [string, number] = [`${nights}박`, stay];
+  return [night, ...(nights > 1 ? [all] : []), ['항공권과 합치면 1인', each] as const].map(([name, sum]) => [name, won(Math.round(sum))] as const);
+}
+
 /** 판매처 화면이 어디까지 맞춰져 열리는지, 거기서 무엇을 골라야 하는지 */
 export function guide(h: Hit) {
   const open = h.departFrom !== h.departTo, day = open ? `${short(h.depart)} ~ ${short(h.departTo)} 가운데 떠날 날` : `${short(h.depart)} 출발편`;
