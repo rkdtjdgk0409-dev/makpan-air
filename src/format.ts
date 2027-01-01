@@ -3,7 +3,7 @@ import { addDays, short } from '../shared/dates.ts';
 import { cityOf, fromLabel } from '../shared/places.ts';
 import { homeward, saving } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { dawnIn, dawnOut } from '../shared/stays.ts';
+import { dawnIn, dawnOut, type Nights } from '../shared/stays.ts';
 
 export const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 /** 좁은 가격표에 쓰는 만원 단위. 실제보다 싸 보이지 않게 천원 자리에서 올려요. */
@@ -29,6 +29,12 @@ export const dawnNote = (h: Hit) => [
   dawnIn(h) && `${short(addDays(h.depart, h.out?.arrDayOffset ?? 0))} 새벽 도착`,
   h.ret && dawnOut(h) && `${short(h.ret)} 새벽 현지 출발`,
 ].filter(Boolean).join(' · ');
+
+/** 숙소를 그 날짜로 잡은 까닭. 낮에 오가는 표에는 적을 것이 없어요. */
+export const stayWhy = (n: Nights) => (n.unsure ? [`도착 시각을 몰라서 ${short(n.in)}에 내리는 것으로 봤어요. 판매처에서 시각을 확인한 다음 잡으세요.`] : [
+  n.early && n.leave ? '새벽에 도착하고 새벽에 떠나서, 도착 전날 밤부터 떠나기 전날까지 잡았어요.' : n.early ? '새벽에 도착해서 전날 밤부터 잡았어요.' : n.leave && '새벽에 떠나서 그 전날까지 잡았어요.',
+  n.early && '예약할 때 새벽에 도착한다고 적어 주세요.',
+]).filter(Boolean).join(' ');
 
 /** 판매처 화면이 어디까지 맞춰져 열리는지, 거기서 무엇을 골라야 하는지 */
 export function guide(h: Hit) {

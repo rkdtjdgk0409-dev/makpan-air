@@ -121,6 +121,24 @@ test('멀리서 볼 때는 구글의 장소 이름을 숨기고, 가까이 확�
   for (const zoom of [14, 15, 17, 14, 12]) { maps[0].zoom = zoom; maps[0].emit('zoom_changed'); }
   assert.deepEqual(maps[0].hides, ['poi labels,transit labels', '', 'poi labels,transit labels']);
 });
+test('명소를 따로 적어 두지 않은 도시에서는 구글이 아는 명소의 이름을 보여 준다', async () => {
+  const { maps, slot } = pretend('열쇠'), g = await fresh();
+  await g.openGoogle('/map-key.json', slot(), spots, false);
+  g.closeGoogle();
+  // 만들어 둔 지도를 돌려쓸 때도 그 도시에 맞춰요.
+  await g.openGoogle('/map-key.json', slot(), spots, true);
+  await g.openGoogle('/map-key.json', slot(), spots, false);
+  const some = 'poi labels,poi.attraction labels,transit labels';
+  assert.deepEqual(maps[0].hides, [some, 'poi labels,transit labels', some]);
+});
+test('키가 없는 것은 지도까지 내려가기 전에 알 수 있고, 키는 한 번만 받는다', async () => {
+  const { slot } = pretend(''), g = await fresh(), real = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = ((...a: Parameters<typeof fetch>) => { n++; return real(...a); }) as typeof fetch;
+  g.findKey('/map-key.json');
+  await g.openGoogle('/map-key.json', slot(), spots);
+  assert.deepEqual([g.shown(), n], [null, 1]);
+});
 test('구글을 기다리는 사이에 화면을 떠나면 지도를 만들지 않는다', async () => {
   const { maps, slot } = pretend('열쇠'), g = await fresh(), gone = slot(), wait = g.openGoogle('/map-key.json', gone, spots);
   gone.top = false;

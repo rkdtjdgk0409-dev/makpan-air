@@ -1,0 +1,9 @@
+// 숙소 창구. 주소는 https://makpan-stays.<계정>.workers.dev 예요. 같은 물음에는 Cloudflare가 기억해 둔 답을 줘요(cache).
+{
+  "name": "makpan-stays",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "cache": { "enabled": true }
+}

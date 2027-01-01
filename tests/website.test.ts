@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import config from '../vite.config.ts';
 import { CITY_PAGES } from '../shared/cities.ts';
@@ -35,11 +35,8 @@ test('robots.txt와 사이트맵은 canonical과 같은 주소를 가리킨다',
   assert.match(files['robots.txt'], new RegExp(`Sitemap: ${url}sitemap.xml`));
 });
 
-test('숙소 가격은 모아 둔 것이 있을 때 함께 올리고, 토스 앱에서도 받을 수 있다', () => {
-  const files: Record<string, string> = {};
-  website().generateBundle!.call({ emitFile: (f) => { files[f.fileName] = f.source; } });
-  assert.equal('stays.json.gz' in files, existsSync('data/stays.json.gz'));
-  for (const f of ['deals', 'stays']) assert.match(readFileSync('web/_headers', 'utf8'), new RegExp(`^/${f}\\.json\\.gz\\n  Access-Control-Allow-Origin: \\*$`, 'm'));
+test('토스 앱도 웹사이트의 최신 표를 받을 수 있다', () => {
+  assert.match(readFileSync('web/_headers', 'utf8'), /^\/deals\.json\.gz\n  Access-Control-Allow-Origin: \*$/m);
 });
 
 test('구글 지도 키는 사이트를 만들 때 비밀 값에서 받아 담고, 없으면 빈칸으로 둔다', () => {

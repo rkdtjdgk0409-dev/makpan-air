@@ -32,6 +32,21 @@ test('검색 도구: 자주 물었다고 하면 쉬었다 묻고, 이벤트로 �
   } finally { site.close(); }
 });
 
+test('언제부터 다시 물어도 되는지를 시각으로 알려 주는 곳에서는 그때까지만 쉰다', async () => {
+  let n = 0;
+  const site = createServer((req, res) => {
+    if (req.url === '/robots.txt') return void res.writeHead(404).end();
+    // 마이리얼트립은 retry-after 없이 이 머리말로만 알려 줘요.
+    if (++n === 1) return void res.writeHead(429, { 'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 1) }).end();
+    res.end('ok');
+  }).listen(0);
+  const began = Date.now();
+  try {
+    assert.equal(await (await politeFetch(`http://localhost:${(site.address() as AddressInfo).port}/mcp`, {}, 0)).text(), 'ok');
+    assert.ok(Date.now() - began > 900 && Date.now() - began < 5000);
+  } finally { site.close(); }
+});
+
 test('연결이 한 번 끊기면 다시 묻고, 계속 끊기면 실패로 알린다', async () => {
   let n = 0;
   const site = createServer((req, res) => {

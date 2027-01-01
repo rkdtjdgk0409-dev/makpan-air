@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { Deal, Hit, Overview, Query, SearchResponse } from '../shared/types.ts';
-import type { Stays } from '../shared/stays.ts';
 import { toParams } from '../shared/query.ts';
 
 interface Api { search: SearchResponse; overview: Overview; deals: Hit[] }
@@ -36,17 +35,37 @@ async function unpack(): Promise<Deal[]> {
   return (await download(import.meta.env.MODE === 'web' ? (await import('../data/deals.json.gz?url')).default : `${__SITE__}deals.json.gz`)).deals;
 }
 
-/** 숙소 가격 파일은 표와 따로 두어서, 숙소를 보여 주는 화면에서만 받아요. 못 받으면 숙소 가격 없이 보여 줘요. */
-let rooms: Promise<Stays> | undefined;
-async function unpackStays(): Promise<Stays> {
-  if (import.meta.env.MODE !== 'preview') return download(import.meta.env.MODE === 'web' ? '/stays.json.gz' : `${__SITE__}stays.json.gz`);
-  const [file] = Object.values(import.meta.glob<string>('../data/stays.json.gz', { query: '?url&inline', import: 'default' }));
-  return file ? embedded(await file()) : {};
+/** 숙소 창구(relay/). 미리보기는 인터넷을 못 써서, 파일에 담아 둔 답(scripts/sample-stays.ts)에 있는 것만 보여 줘요. */
+const RELAY = import.meta.env.VITE_STAYS_BASE ?? 'https://makpan-stays.makpanhub.workers.dev';
+export const PREVIEW = import.meta.env.MODE === 'preview';
+const answers = new Map<string, Promise<unknown>>();
+let samples: Promise<Record<string, unknown>> | undefined;
+async function askRelay(path: string) {
+  if (PREVIEW) {
+    const [file] = Object.values(import.meta.glob<string>('../data/stays.json.gz', { query: '?url&inline', import: 'default' })), found = file && (await (samples ??= file().then(embedded)))[path];
+    if (!found) throw new Error(`${path} 답을 담아 두지 않았어요`);
+    return found;
+  }
+  const res = await fetch(RELAY + path, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  return res.json();
 }
-export function useStays(on: boolean) {
-  const [data, set] = useState<Stays>();
-  useEffect(() => { if (on) (rooms ??= unpackStays().catch(() => { rooms = undefined; return {}; })).then(set); }, [on]);
-  return data;
+/** 여러 가지를 함께 물어서 온 것부터 돌려줘요. 기다리는 답은 undefined, 못 받은 답은 null이에요. */
+export function useRelay<T>(paths: string[]) {
+  const [got, set] = useState<Record<string, T | null>>({}), [turn, again] = useState(0);
+  useEffect(() => {
+    let on = true;
+    const ask = () => {
+      for (const p of paths) {
+        if (!answers.has(p)) answers.set(p, askRelay(p).catch(() => { answers.delete(p); return null; }));
+        answers.get(p)!.then((d) => { if (on) set((g) => ({ ...g, [p]: d as T | null })); });
+      }
+    };
+    // 물을 수 있는 횟수가 적어서, 1초쯤 머문 표만 물어요. 목록에서 빠르게 넘겨 본 표까지 묻지 않아요.
+    const wait = setTimeout(ask, paths.every((p) => answers.has(p)) ? 0 : 1000);
+    return () => { on = false; clearTimeout(wait); };
+  }, [String(paths), turn]);
+  return { got, retry: () => { set({}); again((n) => n + 1); } };
 }
 
 export type Check = { state: 'ok'; price: number; seats?: number; collectedAt: string } | { state: 'gone' | 'unknown' };

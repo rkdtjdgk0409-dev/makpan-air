@@ -7,9 +7,10 @@ import { parseQuery, toParams } from '../shared/query.ts';
 import { firstBudget, inBudget, priceRange, showcase, sureFirst } from '../src/budget.ts';
 import { shelves } from '../src/shelves.ts';
 import { applyFilter, conditions, NO_FILTER, sorted } from '../src/filter.ts';
-import { basis, checked, dawnNote, guide, man, outdated, shareText, versus, whenLines } from '../src/format.ts';
+import { basis, checked, dawnNote, guide, man, outdated, shareText, stayWhy, versus, whenLines } from '../src/format.ts';
 import { change, condOf, lastVisit, loadConds, loadMe, loadPicks, saveMe, seeCond, toggleCond, togglePick } from '../src/kept.ts';
 import { dealUrl, fromUrl, newResults, toUrl } from '../src/view.ts';
+import { nightsOf } from '../shared/stays.ts';
 import { relax } from '../src/relax.ts';
 import { shiftDay } from '../src/daily.ts';
 import { compareRows } from '../src/compare.ts';
@@ -189,6 +190,15 @@ test('새벽에 내리거나 떠나는 표는 현지 날짜로 알려 주고, �
   assert.deepEqual([at({ out: { dep: '20:55', arr: '00:20', arrDayOffset: 1 }, back: { dep: '01:20', arr: '08:05' } }), at({ out: { dep: '20:55', arr: '23:40' }, back: { dep: '00:40' } }), at({ out: { dep: '09:00', arr: '12:00' }, back: { dep: '13:00' } }), at({})],
     ['1.3(일) 새벽 도착 · 1.5(화) 새벽 현지 출발', '1.5(화) 새벽 현지 출발', '', '']);
   assert.equal(checked('2026-12-31T12:10:13Z'), '12.31 21:10 확인');
+});
+test('숙소를 그 날짜로 잡은 까닭은 새벽에 오가거나 시각을 모를 때만 적는다', () => {
+  const at = (o: Partial<Deal>) => { const n = nightsOf(byId([deal({ id: 'x', ...o })], ['x'], today)[0]); return n && stayWhy(n); };
+  const day = { out: { dep: '09:00', arr: '12:00' }, back: { dep: '13:00' } }, early = { dep: '20:55', arr: '00:20', arrDayOffset: 1 }, leave = { dep: '01:20' };
+  assert.equal(at(day), '');
+  assert.equal(at({ ...day, out: early }), '새벽에 도착해서 전날 밤부터 잡았어요. 예약할 때 새벽에 도착한다고 적어 주세요.');
+  assert.equal(at({ ...day, back: leave }), '새벽에 떠나서 그 전날까지 잡았어요.');
+  assert.equal(at({ out: early, back: leave }), '새벽에 도착하고 새벽에 떠나서, 도착 전날 밤부터 떠나기 전날까지 잡았어요. 예약할 때 새벽에 도착한다고 적어 주세요.');
+  assert.match(at({})!, /^도착 시각을 몰라서 1\.2\(토\)에 내리는 것으로 봤어요/);
 });
 test('판매처 화면에서 무엇을 다시 골라야 하는지 알려 준다', () => {
   const at = (source: Deal['source'], o: Partial<Deal> = {}) => guide(byId([deal({ id: 'x', source, ...o })], ['x'], today)[0]);

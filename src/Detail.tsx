@@ -12,7 +12,7 @@ import { CompareButton, dots, FEES, SaveButton, Tools } from './Row.tsx';
 import { StaySection, useRooms } from './Stays.tsx';
 import { Icon, Sticker } from './Sticker.tsx';
 import { openOutside, send, track } from './toss.ts';
-import { useCheck } from './api.ts';
+import { PREVIEW, useCheck } from './api.ts';
 import { dealUrl, newResults, type ResultsView } from './view.ts';
 
 export interface DetailView { name: 'detail'; hit: Hit; q: Query; cap: number; regular: RegularFare[] }
@@ -80,7 +80,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
   // 다시 확인한 값이 있으면 화면의 값과 좌석을 그 값으로 바꿔요.
   const hit = typeof now === 'object' && now.state === 'ok' ? { ...listed, price: now.price, seats: now.seats, collectedAt: now.collectedAt } : listed;
   const state = now === 'asking' ? now : now?.state;
-  const people = q.adult + q.child, stay = useRooms(hit, q), stays = useRef<HTMLDivElement>(null);
+  const people = q.adult + q.child, stay = useRooms(hit, q, today), stays = useRef<HTMLDivElement>(null);
   const list = newResults({ ...q, trip: hit.trip, from: q.from || hit.from, to: `city:${city}` }, cap);
 
   // 판매처로 나갔다가 이 화면으로 돌아왔는지
@@ -114,7 +114,10 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         <p className="cost"><b className={(saving(hit) ?? 0) > 0 ? 'tag' : ''}>{won(hit.price)}{hit.priceIsFrom && <small>~</small>}</b> 1인 {hit.trip === 'round' ? '왕복' : '편도'}</p>
         {why && <p className={(saving(hit) ?? 0) > 0 ? 'why good' : 'why'}>{why}</p>}
         <p className="state-line">{dots([hit.confirmed === false ? '출발 미확정' : hit.confirmed && '출발 확정', hit.seats !== undefined && `${hit.seats}석 남음`, `${src.name} ${checked(hit.collectedAt)}`])}</p>
-        {stay.picks[0] && stay.now?.kind !== 'unknown' && <p className="state-line"><a href="#stays" onClick={(e) => { e.preventDefault(); stays.current?.scrollIntoView(); }}>숙소까지 더하면 1인 {won(stay.each(stay.picks[0].total))}부터</a></p>}
+        {/* 숙소를 기다릴 때도 한 줄을 차지해서, 값이 온 뒤에 아래 단추가 밀리지 않아요. */}
+        {stay.now && !stay.now.unsure && <p className="state-line">{stay.state === 'ok'
+          ? <a href="#stays" onClick={(e) => { e.preventDefault(); stays.current?.scrollIntoView(); }}>숙소까지 더하면 1인 {won(stay.each(stay.picks[0].total))}부터</a>
+          : <span>{stay.state === 'asking' ? '숙소까지 더한 값을 찾고 있어요' : stay.state === 'failed' ? (PREVIEW ? '이 표의 숙소는 미리보기에 담지 않았어요' : '숙소 가격은 받지 못했어요') : '이 날짜에 맞는 숙소는 찾지 못했어요'}</span>}</p>}
         <div className="acts" aria-live="polite"><SaveButton h={hit} label /><CompareButton h={hit} label /><button onClick={share}><Icon name="send" />{said ?? '보내기'}</button></div>
       </header>
 

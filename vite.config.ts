@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { FIRST_HTML } from './src/about.ts';
@@ -31,8 +31,6 @@ const website: Plugin = {
   generateBundle() {
     // 토스 앱이 받아 가는 최신 표. 이름이 바뀌지 않게 한 벌 더 둬요(다른 주소에서 받게 하는 것은 web/_headers).
     this.emitFile({ type: 'asset', fileName: 'deals.json.gz', source: readFileSync('data/deals.json.gz') });
-    // 숙소 가격(server/stays.ts). 아직 모으지 않았으면 없이 만들고, 화면은 숙소 가격만 빼고 나와요.
-    if (existsSync('data/stays.json.gz')) this.emitFile({ type: 'asset', fileName: 'stays.json.gz', source: readFileSync('data/stays.json.gz') });
     // 구글 지도 키. 어차피 브라우저에 보이는 값이라 주소 제한으로 지켜요. 토스 앱도 이 파일을 받아서, 비밀 값만 넣거나 지우면 앱을 새로 올리지 않고 켜고 꺼요.
     this.emitFile({ type: 'asset', fileName: 'map-key.json', source: JSON.stringify({ key: process.env.GOOGLE_MAPS_KEY?.trim() ?? '' }) });
     this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n` });

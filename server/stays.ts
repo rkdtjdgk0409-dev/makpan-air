@@ -1,93 +1,61 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { gunzipSync, gzipSync } from 'node:zlib';
-import type { Deal } from '../shared/types.ts';
-import { cityOf } from '../shared/places.ts';
-import { SOURCES } from '../shared/sources.ts';
 import { addDays, diffDays, todayKST } from '../shared/dates.ts';
-import { distance, nightsOf, spanOf, STAY_CITIES, type Hotel, type Offer, type Stays } from '../shared/stays.ts';
-import { askAll, callTool } from './mcp.ts';
+import { cityOf, isKorea } from '../shared/places.ts';
+import type { Found, Room, Where } from '../shared/stays.ts';
+import spots from '../relay/spots.json' with { type: 'json' };
+import { callTool } from './mcp.ts';
 
-const DIR = process.env.DATA_DIR ?? 'data', FILE = `${DIR}/stays.json.gz`;
-/** 항공권 달력과 같은 검색 도구예요. 1분에 대여섯 번만 받아 줘서 10초에 한 번 묻고, 한 번 돌 때 이만큼만 물어요(약 7분). */
-const MCP = 'https://mcp-servers.myrealtrip.com/mcp', GAP = 10_000, PER_RUN = 40;
-/** 떠날 날이 이만큼 남은 표까지만, 반나절에 한 번 물어요. */
-const DAYS = 45, KEEP = 12 * 3600_000;
+/** 항공권 달력과 같은 검색 도구예요. 1분에 다섯 번까지라고 알려 주지만 서버마다 따로 세서, 실제로는 열다섯 번쯤 받아 줘요. */
+const MCP = 'https://mcp-servers.myrealtrip.com/mcp';
 
-interface Listed { gid: number; name: string; description: string; additionalPrice?: string; rating: number; reviewCount?: string; tags?: string[] }
-const digits = (s = '') => Number(s.replace(/\D/g, ''));
+/** 마이리얼트립이 다르게 적는 도시. ask는 찾을 때 넣을 말, towns는 숙소에 적힌 도시 가운데 이 도시로 볼 이름, far는 그 안에서도 공항에서 50km가 넘어서 뺄 동네예요. 배나 비행기를 또 타야 하는 섬은 넣지 않아요. */
+const TOWNS: Record<string, { ask?: string; towns?: string; far?: string }> = {
+  김포: { ask: '서울' }, 제주: { towns: '제주시|서귀포' }, 광주: { ask: '광주광역시', towns: '광주|광주광역시' },
+  다카마쓰: { towns: '다카마츠' }, 오키나와: { towns: '나하|온나|자탄|모토부|나고|요미탄|이토만|기노완|도미구스쿠|구니가미|난조|우라소에|우루마|나키진|오키나와' },
+  나트랑: { towns: '나트랑|캄람|캄란' }, 호찌민: { towns: '호치민' }, 푸껫: { towns: '푸켓|파통|카론|사 쿠|카말라|초엥 탈레|위칫|마이 카오|라와이|찰롱' },
+  세부: { towns: '세부|라푸라푸' }, 보홀: { towns: '팡라오|다우이스|타그빌라란' }, 클라크: { ask: '앙헬레스', towns: '앙헬레스 시티|마발라카트 시티' }, 마닐라: { towns: '마닐라|타기그|마카티|파사이|파라냐케' },
+  발리: { towns: '우붓|스미냑|누사두아|캉구|꾸따|사누르|짐바란|쁘짜뚜|투반|케로보칸|웅아산|기안야르|파얀간|뜨갈랄랑|덴파사르|레기안' },
+  시엠레아프: { ask: '씨엠립', towns: '씨엠립' }, 브루나이: { towns: '반다르 세리 베가완|제루동' },
+  마카오: { towns: '마카오|코타이' }, 옌지: { towns: '옌볜 조선족 자치주', far: '안투 현' }, 하이퐁: { far: '깟 하이' }, 구이린: { far: '양숴|룽성 각족 자치현' }, 장자제: { towns: '장지아지에' }, 타이베이: { towns: '타이베이|신베이' },
+  라스베이거스: { towns: '라스베이거스|파라다이스' },
+};
 const ROOMS = /^(호텔|리조트|아파트호텔|콘도|콘도 리조트)$/;
 
-/** 많이 찾는 숙소 100곳 가운데 평점 4.3, 후기 30개가 넘는 방만 남겨요. 가장 싼 곳의 2.2배보다 비싼 방은 땡처리 손님에게 맞지 않고, 터무니없는 값도 섞여 있어서 빼요. */
-export function parseStays(list: Listed[], nights: number, city: string) {
-  const good = list.flatMap((s) => {
-    // '3.5성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남'. 성급과 동네는 없을 때도 있어요.
-    const parts = s.description.split(' · ').map((t) => t.trim()), grade = parts[0].endsWith('성급') ? parts.shift()! : '';
-    const [kind, ...where] = parts, night = digits(/세금포함 ([\d,]+)원/.exec(s.additionalPrice ?? '')?.[1]);
-    if (!ROOMS.test(kind) || where.at(-2) !== city || !night || s.rating < 4.3 || digits(s.reviewCount) < 30) return [];
-    const hotel: Hotel = { name: s.name.replace(/^\[.*?\]/, '').trim(), grade, area: where.length > 2 ? where[0] : '', rating: s.rating, reviews: digits(s.reviewCount) };
-    return [{ gid: s.gid, hotel, total: night * nights, free: s.tags?.includes('무료취소') ? 1 : 0 as 0 | 1 }];
-  }).sort((a, b) => a.total - b.total);
-  const near = good.filter((g) => g.total <= good[0].total * 2.2);
-  return { hotels: Object.fromEntries(near.map((g) => [g.gid, g.hotel])), offers: near.map((g): Offer => [g.gid, g.total, g.free as 0 | 1]) };
+interface Listed { gid: number; name: string; description: string; additionalPrice?: string | null; rating: number; reviewCount?: string; tags?: string[] }
+const digits = (s = '') => Number(s.replace(/\D/g, ''));
+
+/** 도시가 맞고, 값이 있고, 평점 4, 후기 10개가 넘는 방만 남겨요. 그 가운데 무엇을 보여 줄지는 화면이 골라요(pickStays). */
+export function parseStays(list: Listed[], nights: number, city: string): Room[] {
+  const { ask = city, towns = ask, far = '' } = TOWNS[city] ?? {}, known = towns.split('|');
+  return list.flatMap((s) => {
+    // '3.5성급 · 호텔 · 다낭 시티 센터 · 다낭 · 베트남'. 성급과 동네는 없을 때도 있고, 국내 숙소에는 나라가 없고, 싱가포르와 괌은 나라가 곧 도시예요.
+    const parts = s.description.split(' · ').map((t) => t.trim()), grade = parts[0].endsWith('성급') ? parts.shift()! : '', [kind, ...where] = parts;
+    const night = digits(/세금포함 ([\d,]+)원/.exec(s.additionalPrice ?? '')?.[1]), reviews = digits(s.reviewCount);
+    if (!ROOMS.test(kind) || !where.slice(-2).some((w) => known.includes(w)) || far.split('|').includes(where[0]) || !night || s.rating < 4 || reviews < 10) return [];
+    return [{ gid: s.gid, name: s.name.replace(/^\[.*?\]/, '').trim(), grade, area: [city, towns].includes(where[0]) ? '' : where[0], rating: s.rating, reviews, total: night * nights, free: !!s.tags?.includes('무료취소') }];
+  });
 }
 
-export interface Ask { city: string; in: string; out: string; nights: number }
-/** 물어볼 도시와 날짜. 아직 모르는 날을 가까운 날부터, 그다음은 오래된 값부터예요. */
-export function toAsk(deals: Deal[], stays: Stays, now: number): Ask[] {
-  const today = todayKST(now), found = new Map<string, Ask>();
-  for (const d of deals) {
-    const city = cityOf(d.to), left = diffDays(today, d.departFrom);
-    if (!STAY_CITIES[city] || !SOURCES[d.source].bulk || d.departFrom !== d.departTo || !d.stayDays || left < 1 || left > DAYS) continue;
-    for (const n of nightsOf({ ...d, depart: d.departFrom, ret: addDays(d.departFrom, d.stayDays - 1) })) found.set(city + spanOf(n.in, n.out), { city, in: n.in, out: n.out, nights: n.nights });
+/** 자리를 미리 알아 둔 숙소에는 자리를 붙여요. 물을 수 있는 횟수가 적어서, 자주 추천되는 숙소의 자리는 모아 두고 써요(scripts/sample-stays.ts). */
+export const placed = (rooms: Room[], known: Record<string, Where> = spots as unknown as Record<string, Where>) => rooms.map((r) => (known[r.gid] ? { ...r, where: known[r.gid] } : r));
+
+/** 그 도시에서 그 날짜에 묵을 수 있는, 많이 찾는 숙소. 한 명과 두 명의 값이 거의 같아서 두 명이 쓰는 방 하나로 물어요. */
+export async function findStays(code: string, from: string, to: string): Promise<Found> {
+  const city = cityOf(code);
+  // 검색 도구는 안에서 시간이 넘으면 숙소가 수천 곳이라면서 빈 목록을 주고, 같은 것을 또 물으면 그 빈 목록을 다시 줘요. 그래서 수를 줄여 다시 물어요.
+  for (const size of [100, 60]) {
+    const { stays = [], pagination } = await callTool<{ stays?: Listed[]; pagination?: { totalCount?: number } }>(MCP, 'searchStays', {
+      keyword: TOWNS[city]?.ask ?? city, checkIn: from, checkOut: to, adultCount: 2, isDomestic: isKorea(code), size, stayTypes: ['HOTELS', 'RESORTS'], minReviewRating: 4,
+    }, 0);
+    if (stays.length || !pagination?.totalCount) return { at: new Date().toISOString(), rooms: placed(parseStays(stays, diffDays(from, to), city)) };
   }
-  const at = (a: Ask) => Date.parse(stays[a.city]?.dates[spanOf(a.in, a.out)]?.at ?? '') || 0;
-  return [...found.values()].filter((a) => a.in >= today && now - at(a) >= KEEP).sort((a, b) => at(a) - at(b) || a.in.localeCompare(b.in) || a.out.localeCompare(b.out));
+  throw new Error(`${city} 숙소 목록이 비어 있어요`);
 }
 
 interface Detail { location?: { latitude: number; longitude: number; address?: string }; rooms?: { ratePlan?: { checkInTime?: string } }[] }
-
-export async function loadStays(): Promise<Stays> {
-  try { return JSON.parse(gunzipSync(await readFile(FILE)).toString()); } catch { return {}; }
-}
-export async function saveStays(stays: Stays) {
-  await mkdir(DIR, { recursive: true });
-  await writeFile(FILE + '.tmp', gzipSync(JSON.stringify(stays)));
-  await rename(FILE + '.tmp', FILE);
-}
-
-/** 표에 맞는 날짜의 숙소 가격을 모아 stays.json.gz에 더해요. 위치와 입실 시각은 숙소마다 한 번만 물어요. */
-export async function collectStays(deals: Deal[], limit = PER_RUN, now = Date.now(), gap = GAP) {
-  const stays = await loadStays(), today = todayKST(now);
-  /** 위치를 모르는 숙소를 몇 곳까지 물어요. 못 받아도 가격은 그대로 써서 멈추지 않아요. */
-  const locate = async (most: number) => {
-    const unknown = Object.entries(stays).flatMap(([city, s]) => Object.keys(s.hotels).filter((gid) => !s.hotels[gid].at).map((gid) => ({ city, gid })));
-    const { found } = await askAll(unknown.slice(0, most), async ({ city, gid }) => {
-      const d = await callTool<Detail>(MCP, 'getStayDetail', { gid: +gid, checkIn: addDays(today, 30), checkOut: addDays(today, 31), adultCount: 2 }, gap), hotel = stays[city].hotels[gid];
-      if (d.location) {
-        hotel.at = [d.location.latitude, d.location.longitude];
-        hotel.address = d.location.address?.split(', ').filter((part) => !/^(VNM|베트남|\d+)$/.test(part)).join(', ');
-      }
-      hotel.checkIn = d.rooms?.[0]?.ratePlan?.checkInTime?.slice(0, 5);
-    }).catch(() => ({ found: [] }));
-    return found.length;
-  };
-  // 위치를 알아야 지도와 '공항에서 가까운 곳'이 나와서, 절반까지는 위치부터 물어요.
-  const first = await locate(Math.floor(limit / 2)), jobs = toAsk(deals, stays, now).slice(0, limit - first);
-  const days = await askAll(jobs, async (a) => {
-    // 한 명과 두 명의 값이 거의 같아서 두 명이 쓰는 방 하나로 물어요.
-    const { stays: list } = await callTool<{ stays?: Listed[] }>(MCP, 'searchStays', { keyword: a.city, checkIn: a.in, checkOut: a.out, adultCount: 2, isDomestic: false, size: 100 }, gap);
-    const { hotels, offers } = parseStays(list ?? [], a.nights, a.city), city = (stays[a.city] ??= { hotels: {}, dates: {} });
-    for (const [gid, h] of Object.entries(hotels)) city.hotels[gid] = { ...city.hotels[gid], ...h };
-    city.dates[spanOf(a.in, a.out)] = { at: new Date().toISOString(), offers };
-  });
-  const spots = first + await locate(limit - first - jobs.length);
-  // 지난 날짜와, 이제 어느 날에도 안 나오는 숙소는 지우고, 남은 숙소가 공항에서 얼마나 먼지 재요.
-  for (const [city, s] of Object.entries(stays)) {
-    s.dates = Object.fromEntries(Object.entries(s.dates).filter(([k]) => k.slice(0, 10) >= today));
-    const used = new Set(Object.values(s.dates).flatMap((d) => d.offers.map(([gid]) => String(gid))));
-    s.hotels = Object.fromEntries(Object.entries(s.hotels).filter(([gid]) => used.has(gid)));
-    for (const h of Object.values(s.hotels)) if (h.at) h.km = distance(h.at, STAY_CITIES[city].airport.at);
-  }
-  await saveStays(stays);
-  return { asked: jobs.length, failed: days.failed.length, spots };
+/** 숙소의 자리와 입실 시각. 주소에 섞인 번호와 나라 이름은 틀린 것이 많아서, 구글 지도에서 찾기 좋게 빼요. */
+export async function whereIs(gid: number): Promise<Where> {
+  const day = addDays(todayKST(), 30), { location: l, rooms } = await callTool<Detail>(MCP, 'getStayDetail', { gid, checkIn: day, checkOut: addDays(day, 1), adultCount: 2 }, 0);
+  if (!l) throw new Error(`${gid} 숙소의 자리를 몰라요`);
+  const parts = (l.address ?? '').split(/, */).filter((p, i, all) => p && !/^([A-Z]{3}|[\d-]+|[가-힣]+)$/.test(p) && all.indexOf(p) === i), checkIn = rooms?.[0]?.ratePlan?.checkInTime?.slice(0, 5);
+  return { at: [l.latitude, l.longitude], address: parts.join(', '), ...(checkIn && { checkIn }) };
 }

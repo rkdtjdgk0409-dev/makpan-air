@@ -7,7 +7,6 @@ import { addDays, short, todayKST } from '../shared/dates.ts';
 import { leaveDays, weekendOf } from '../shared/leave.ts';
 import { isBulk, saving, search } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
-import { STAY_CITIES } from '../shared/stays.ts';
 import { cityLinks } from './about.ts';
 import { applyFilter } from './filter.ts';
 import { checked, man, md, outdated, seenAt, versus, won } from './format.ts';
@@ -88,7 +87,7 @@ export function cityPage(deals: Deal[], slug: string, city: string, site: string
     leaving.length >= 10 && dawn.length > 0 && `돌아오는 비행기의 ${share(dawn.length, leaving.length)}%는 새벽 6시 전에 ${city}에서 떠나요.`,
     known >= 10 && `${stays[0][0]}일 일정이 가장 많아요(${share(stays[0][1], known)}%).${stays[1] ? ` 그다음은 ${stays[1][0]}일 일정이에요.` : ''}`,
     short1.length > 0 && `연차를 하루까지만 쓰고 다녀올 수 있는 표가 ${count(short1.length)}개예요.`,
-    STAY_CITIES[city] && low && `표를 누르면 그 일정에 맞는 ${city} 숙소와, 항공권까지 더한 1인 가격도 볼 수 있어요.`,
+    low && `표를 누르면 그 일정에 맞는 ${city} 숙소와, 항공권까지 더한 1인 가격도 볼 수 있어요.`,
   ].filter(Boolean);
 
   const two = search(own, { ...q, adult: 2 }, today).filter((h) => mine(h) && h.confirmed !== false), pair = firstOf(two, (h) => h.depart).slice(0, 6).sort(byDay);

@@ -60,7 +60,8 @@ export async function politeFetch(url: string, init: RequestInit = {}, gap = GAP
   const ask = () => fetch(url, { ...init, headers: { 'user-agent': UA, ...init.headers }, signal: AbortSignal.timeout(20000) });
   // 연결이 잠깐 끊긴 때는 한 번만 다시 물어요. 안 그러면 한 번 끊겼다고 그 판매처를 통째로 못 모아요.
   let res = await ask().catch(() => rest(gap).then(ask));
-  const wait = Number(res.headers.get('retry-after')) || 60;
+  // 얼마나 쉴지 초로 알려 주는 곳도 있고, 언제부터 다시 되는지 시각으로 알려 주는 곳도 있어요.
+  const told = Number(res.headers.get('retry-after')) || Number(res.headers.get('x-ratelimit-reset')) - Date.now() / 1000, wait = told > 0 ? told : 60;
   // 너무 자주 물었다는 답(429)이면 사이트가 말한 만큼, 말이 없으면 1분 쉬고 한 번만 다시 물어요.
   if (res.status === 429 && wait <= 120) { await rest(wait * 1000); res = await ask(); }
   if (!res.ok) throw new Error(`${u.host} ${res.status}`);

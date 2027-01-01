@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { CITIES } from '../shared/places.ts';
-import { distance, STAY_CITIES, type Spot } from '../shared/stays.ts';
+import { readdirSync, readFileSync } from 'node:fs';
+import { CITIES, cityOf } from '../shared/places.ts';
+import { airportOf, distance, SIGHTS, type Spot } from '../shared/stays.ts';
 import { arrange, GAP, inTown, layout, placeUrl, routeUrl, toChart, type Chart } from '../src/map.ts';
 
 const chartOf = (city: string): Chart => JSON.parse(readFileSync(new URL(`../src/maps/${CITIES.find((c) => c.city === city)!.codes[0]}.json`, import.meta.url), 'utf8'));
-const danang = chartOf('다낭'), { airport, sights } = STAY_CITIES.다낭;
+const danang = chartOf('다낭'), airport = airportOf('DAD'), sights = SIGHTS.다낭;
 /** 플로렌스, 반다, 만딜라 비치 */
 const hotels: Spot[] = [[16.03514, 108.230485], [16.060662, 108.222519], [16.067727, 108.244933]];
 /** 골든 로터스 세 곳. 200m 안에 모여 있어요. */
@@ -17,10 +17,10 @@ const draw = (l = hotels, w = 350, h = 300) => layout(danang, w, h, l, airport, 
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const crosses = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-test('숙소를 추천하는 도시마다 지도 그림이 있고, 공항과 명소가 그 안에 있다', () => {
-  for (const [city, { airport, sights }] of Object.entries(STAY_CITIES)) {
-    const chart = chartOf(city);
-    for (const p of [airport, ...sights]) {
+test('그려 둔 지도 안에 공항과 명소가 있다', () => {
+  for (const code of readdirSync(new URL('../src/maps/', import.meta.url)).map((f) => f.slice(0, 3))) {
+    const city = cityOf(code), chart = chartOf(city);
+    for (const p of [airportOf(code), ...SIGHTS[city]]) {
       const [x, y] = toChart(chart, p.at);
       assert.ok(x > 0 && y > 0 && x < chart.size[0] && y < chart.size[1], `${city} ${p.name}`);
     }
@@ -96,5 +96,5 @@ test('구글 지도의 첫 화면에는 시내 명소의 이름까지 잘리지 
 });
 test('구글 지도 주소는 키 없이 여는 공식 형식이다', () => {
   assert.equal(placeUrl('Chợ Hàn, Đà Nẵng'), 'https://www.google.com/maps/search/?api=1&query=Ch%E1%BB%A3+H%C3%A0n%2C+%C4%90%C3%A0+N%E1%BA%B5ng');
-  assert.equal(routeUrl(airport.query, hotels[0]), 'https://www.google.com/maps/dir/?api=1&origin=Da+Nang+International+Airport&destination=16.03514%2C108.230485');
+  assert.equal(routeUrl(airport.query, hotels[0]), 'https://www.google.com/maps/dir/?api=1&origin=%EB%8B%A4%EB%82%AD%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD+DAD&destination=16.03514%2C108.230485');
 });
