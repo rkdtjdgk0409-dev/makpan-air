@@ -111,10 +111,12 @@ export function leading(all: Hit[]) {
 /** 첫 화면에 쓰는 요약. 도착지 조건은 쓰지 않아요. 땡처리만 보고 있을 때도 일반 항공권으로 갈 수 있는 곳을 세어 둬요. */
 export function overview(deals: Deal[], q: Query, today: string, regular: RegularFare[]): Overview {
   const every = searchAll(deals, { ...q, to: '', bulkOnly: false, cheaperOnly: false }, today), all = every.hits.filter((h) => kindOf(h, q)), { hits } = leading(all);
+  /** 날짜가 그대로인 바로 가기는 이미 찾은 표에서 걸러요. 수만 개를 다시 훑으면 느린 휴대폰에서 첫 화면이 늦게 떠요. */
+  const found = (a: Query) => (a.dateMode === q.dateMode && a.start === q.start && a.end === q.end ? all.filter((h) => fitsTime(h, a)) : sift(deals, a, today).hits);
   return {
     cities: cheapFirst(all), bulk: cheapFirst(every.hits.filter((h) => isBulk(h) && kindOf(h, q))), normal: cheapFirst(every.hits.filter((h) => !isBulk(h))),
     hits, untimed: every.untimed.filter((h) => kindOf(h, q)).map((h) => h.price),
-    quick: quickAsks(q, today).map((a) => new Set(sift(deals, a.q, today).hits.flatMap((h) => (a.max && h.price > a.max ? [] : cityOf(h.to)))).size),
+    quick: quickAsks(q, today).map((a) => new Set(found(a.q).flatMap((h) => (a.max && h.price > a.max ? [] : cityOf(h.to)))).size),
     regular, collectedAt: hits.map((h) => h.collectedAt).sort()[0],
   };
 }
