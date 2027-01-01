@@ -57,6 +57,7 @@ h3 { font-size: 15px; font-weight: 700; }
 .hero { background: var(--blue); color: #fff; padding: 22px 20px 64px; }
 .hero h1 .tag { display: inline-block; padding: 0 9px; border-radius: 5px; line-height: 1.22; transform: rotate(-2deg); font-variant-numeric: tabular-nums; }
 .lead { margin-top: 8px; font-size: 16px; }
+.lead .whole { display: inline-block; }
 .hero .btn { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 18px; }
 .hero .btn + .btn { margin-top: 8px; }
 .btn.clear { background: #ffffff24; }

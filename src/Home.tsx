@@ -109,7 +109,7 @@ function Hero(p: Props & { info: Overview }) {
     <div className="live" aria-busy={busy}>
       <h1>{some && '1인 '}{trip} <span className="tag">{budget}만원</span>{some ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `일반 항공권은 ${got.normal}곳 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
       <p className="lead">{{
-        all: `${dates}, 1인 최저가예요`, normal: `${dates}에 떠나는 땡처리는 없어요. ${[got.abroad && `해외 ${got.abroad}곳`, got.home && `국내 ${got.home}곳`].filter(Boolean).join(', ')}이에요.`,
+        all: `${dates}, 1인 최저가예요`, normal: <>{dates}에 떠나는 땡처리는 없어요. <span className="whole">{[got.abroad && `해외 ${got.abroad}곳`, got.home && `국내 ${got.home}곳`].filter(Boolean).join(', ')}이에요.</span></>,
         wait: `${dates}에 떠나는 일반 항공권은 ${got.normal}곳 있어요.`, low: `1인당 ${man(low - budget * 10000)}을 올리면 ${together(q)} 갈 수 있어요`,
       }[state]}</p>
       {old && <p className="lead">{old}</p>}
