@@ -162,7 +162,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
       ) : <>
         <div className="head">
           <h2>{!found ? all.length ? `${budget} 안에는 표가 없어요` : `이 조건에는 ${city ? `${city} ` : ''}표가 없어요` : `${cap < Infinity ? `${budget} 안에 ` : ''}${cities ? `${found}곳` : `${found.toLocaleString('ko-KR')}개`}`}</h2>
-          {!city && all.length > 0 && <button className="link" onClick={() => change({ grouped: !cities, shown: FIRST, ...(!cities && (sort === 'leave' || sort === 'new') && { sort: 'price' as Sort }) }, true)}>{cities ? '표로 펼쳐 보기' : '도시별로 보기'}</button>}
+          {!city && found > 0 && <button className="link" onClick={() => change({ grouped: !cities, shown: FIRST, ...(!cities && (sort === 'leave' || sort === 'new') && { sort: 'price' as Sort }) }, true)}>{cities ? '표로 펼쳐 보기' : '도시별로 보기'}</button>}
           {!found && all.length > 0 && <p>지금 가장 싼 표는 1인 {won(cheapest)}이에요.</p>}
           {found > 0 && <p className={people > 1 ? 'fees' : undefined}>{total && people > 1 ? `${people}명 ${trip} 합계` : `1인 ${trip}`} · {FEES}</p>}
           {found > 0 && people > 1 && <button className="link" onClick={() => setTotal(!total)}>{total ? '1인 값으로 보기' : `${people}명 합계로 보기`}</button>}
