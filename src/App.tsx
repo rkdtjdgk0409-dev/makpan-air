@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Hit, Overview, Query, RegularFare } from '../shared/types.ts';
 import { todayKST } from '../shared/dates.ts';
 import { weekendOf } from '../shared/leave.ts';
@@ -24,8 +24,11 @@ import { SendSheet, ShareApp } from './Share.tsx';
 import { entering, onSend, track, type Message } from './toss.ts';
 import { compareFrom, compareUrl, dealUrl, FIRST, fromUrl, MAX_COMPARE, newResults, openedAs, plainQuery, toUrl, type CompareView, type ResultsView, type Sort } from './view.ts';
 
+import { SimContext, startSim, useSimIndex, type SimView } from './SimBridge.tsx';
+const SimPage = lazy(() => import('./SimPage.tsx'));
+
 type SheetView = { name: Field | 'edit' | 'filter' | 'share' | 'guests' } | { name: 'region'; region: string } | ({ name: 'send' } & Message);
-type PageView = { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | CompareView;
+type PageView = SimView | { name: 'home' } | ResultsView | DetailView | { name: 'shared'; id: string; list: ResultsView } | { name: 'picks' } | CompareView;
 const TITLES = { from: '출발지', to: '도착지', region: '지역', dates: '여행 기간', people: '인원', guests: '인원', edit: '검색 조건', filter: '필터', share: '친구에게 공유하기', send: '공유' };
 const isSheet = (v: PageView | SheetView): v is SheetView => v.name in TITLES;
 /** 토스가 위쪽 막대를 그려 주지 않는 곳. 미리보기와 웹사이트에서는 직접 그려요. */
@@ -37,6 +40,7 @@ function opened(me?: Me): PageView {
   const today = todayKST(), p = new URLSearchParams(location.search), list = fromUrl(p, today), id = p.get('deal'), compare = compareFrom(p, today);
   const feature = openedAs(p.get('open'), { ...plainQuery(today), ...me?.q }, me?.budget);
   entering(compare?.ask ? 'ask' : compare?.pick ? 'reply' : compare || id || list ? 'link' : p.get('open') ? 'feature' : 'home');
+  if (p.get('open') === 'esim') return startSim();
   if (compare) return compare;
   if (id) return { name: 'shared', id, list: list ?? newResults(plainQuery(today)) };
   return list ?? (feature === 'picks' ? { name: 'picks' } : feature) ?? { name: 'home' };
@@ -47,6 +51,7 @@ const useWide = () => useSyncExternalStore((say) => { const m = matchMedia(WIDE)
 export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me; picks: Kept[]; conds: Cond[]; last?: string }) {
   const today = todayKST(), wide = useWide();
   const { page: top, sheets, depth, canPop, push, pop, patchPage, patchAll } = useStack<PageView | SheetView>(() => opened(me), isSheet);
+  const simIndex = useSimIndex();
   const page = top as PageView, list = page.name === 'results' ? page : page.name === 'shared' ? page.list : undefined;
   useEffect(() => onSend((m) => push({ name: 'send', ...m })), [push]);
   const [q, setQ] = useState<Query>(() => list?.q ?? (page.name === 'compare' ? page.q : { ...plainQuery(today), ...me?.q }));
@@ -128,10 +133,10 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
     root.classList.toggle('lock', locked);
   }, [locked]);
   useEffect(() => {
-    const about = page.name === 'results' ? `${toLabel(page.q.to)} 항공권` : page.name === 'detail' ? `${cityOf(page.hit.to)} 항공권` : { home: '', picks: '저장', shared: '항공권', compare: '표 비교' }[page.name];
+    const about = page.name === 'results' ? `${toLabel(page.q.to)} 항공권` : page.name === 'detail' ? `${cityOf(page.hit.to)} 항공권` : { sim: '유심 비교', home: '', picks: '저장', shared: '항공권', compare: '표 비교' }[page.name];
     document.title = about ? `${about} | 막판항공권` : TITLE;
     // 공유받은 표는 받은 주소를 그대로 둬요. 주소를 바꿀 수 없는 곳에서 열려도 화면은 그대로 움직여요.
-    const url = page.name === 'results' ? toUrl(page) : page.name === 'detail' ? dealUrl(page.hit, page.q, page.cap) : page.name === 'compare' ? compareUrl(page) : page.name === 'shared' ? undefined : location.pathname;
+    const url = page.name === 'sim' ? '?open=esim' : page.name === 'results' ? toUrl(page) : page.name === 'detail' ? dealUrl(page.hit, page.q, page.cap) : page.name === 'compare' ? compareUrl(page) : page.name === 'shared' ? undefined : location.pathname;
     try { if (url) history.replaceState(history.state, '', url); } catch { /* 주소는 그대로 둬요 */ }
   }, [page, sheets.length]);
   // 화면이 바뀌면 화면 읽기 프로그램이 새 화면의 처음부터 읽어요.
@@ -151,15 +156,27 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
 
   return (
     <Tools.Provider value={tools}>
+    <SimContext.Provider value={{map:simIndex,go:push}}>
       {OUTSIDE && (
         <header className="appbar">
           <div>
             {canPop && <button onClick={() => pop()} aria-label="뒤로"><Icon name="back" size={24} /></button>}
             <b>막판항공권</b>
-            {page.name !== 'picks' && page.name !== 'home' && saved > 0 && <PicksLink news={news} saved={saved} open={() => push({ name: 'picks' })} />}
+            {page.name !== 'sim' && page.name !== 'picks' && page.name !== 'home' && saved > 0 && <PicksLink news={news} saved={saved} open={() => push({ name: 'picks' })} />}
           </div>
         </header>
       )}
+      {(page.name === 'home' || page.name === 'sim') && <nav className="mode-nav" aria-label="비교 메뉴">
+        <button aria-pressed={page.name==='home'} onClick={()=>{
+          if(page.name==='sim')page.steps?pop(page.steps):patchPage({name:'home'},true);
+        }}>항공권</button>
+        <button aria-pressed={page.name==='sim'} onClick={()=>{
+          if(page.name==='home'){track('sim_enter',{entry_point:'tab'});push({...startSim(),steps:1});}
+        }}>유심 비교</button>
+      </nav>}
+      {page.name==='sim' && <Suspense fallback={<main className="sim" role="status">유심 비교를 열고 있어요…</main>}>
+        <SimPage v={page} push={push} patch={patchPage} back={()=>pop()} />
+      </Suspense>}
       {page.name === 'home' && (
         <Home {...form} wide={wide} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} budget={budget} range={range} setBudget={setBudget}
           shelf={shelf} setShelf={setShelf} last={last} run={(p, sort, view) => go({ ...newResults({ ...q, ...p }, budget * 10000, sort), ...view }, 'home')} quick={quick}
@@ -207,6 +224,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
           {v.name === 'filter' && page.name === 'results' && <FilterSheet q={page.q} value={page.filter} done={(filter, query) => { patchPage({ ...newResults(query), sort: page.sort, grouped: page.grouped, filter, tab: undefined, over: undefined, moved: undefined }, true); pop(); }} />}
         </Sheet>
       ))}
+    </SimContext.Provider>
     </Tools.Provider>
   );
 }

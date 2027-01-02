@@ -53,7 +53,7 @@ async function unpack(): Promise<Deal[]> {
 /** 숙소 창구(relay/). 미리보기는 인터넷을 못 써서, 파일에 담아 둔 답(scripts/sample-stays.ts)에 있는 것만 보여 줘요. */
 const RELAY = import.meta.env.VITE_STAYS_BASE ?? 'https://makpan-stays.makpanhub.workers.dev';
 export const PREVIEW = import.meta.env.MODE === 'preview';
-const answers = new Map<string, Promise<unknown>>();
+const answers = new Map<string, { until: number; request: Promise<unknown> }>();
 let samples: Promise<Record<string, unknown>> | undefined;
 export async function askRelay(path: string) {
   if (PREVIEW) {
@@ -73,15 +73,20 @@ export function useRelay<T>(paths: string[], wait = 1000) {
     const ask = () => {
       asked.current = paths.length > 0;
       for (const p of paths) {
-        if (!answers.has(p)) {
-          answers.set(p, askRelay(p).catch(() => { answers.delete(p); return null; }));
+        if ((answers.get(p)?.until ?? 0) <= Date.now()) {
+          const request = askRelay(p).catch(() => { answers.delete(p); return null; });
+          answers.set(p, { until: Date.now()+1800000, request });
+          if (answers.size > 120) answers.delete(answers.keys().next().value!);
         }
-        answers.get(p)!.then((d) => { if (on) set((g) => ({ ...g, [p]: d as T | null })); });
+        answers.get(p)!.request.then((d) => { if (on) set((g) => ({ ...g, [p]: d as T | null })); });
       }
     };
     // 물을 수 있는 횟수가 적어서, 1초쯤 머문 표만 물어요. 목록에서 빠르게 넘겨 본 표까지 묻지 않아요. 보던 표에서 인원을 바꾸면 바로 물어요.
     const soon = setTimeout(ask, asked.current || paths.every((p) => answers.has(p)) ? 0 : wait);
-    return () => { on = false; clearTimeout(soon); };
+    const refresh = () => { if (on && !document.hidden && paths.some(p => (answers.get(p)?.until ?? 0) <= Date.now())) ask(); };
+    const timer = setInterval(refresh, 1800000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { on = false; clearTimeout(soon); clearInterval(timer); document.removeEventListener('visibilitychange',refresh); };
   }, [String(paths), turn]);
   return { got, retry: () => { set({}); again((n) => n + 1); } };
 }

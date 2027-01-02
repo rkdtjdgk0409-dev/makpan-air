@@ -30,8 +30,8 @@ export default {
     ctx.waitUntil(answer.catch(() => {}));
     try {
       const data = await answer;
-      // 숙소의 자리는 바뀌지 않고, 가격은 한나절 안에서는 크게 바뀌지 않아요. 때가 지난 값은 일단 보여 주고 뒤에서 새로 물어요. 항공권과, 일부만 담은 답은 10분 뒤에 다시 물어요.
-      return reply(data, 200, gid ? `public, max-age=${30 * DAY}` : fly || 'part' in data ? 'public, max-age=600' : `public, max-age=${DAY / 4}, stale-while-revalidate=${DAY / 2}`);
+      // 숙소의 자리는 바뀌지 않고, 가격은 두 시간 안에서는 크게 바뀌지 않아요. 때가 지난 값은 일단 보여 주고 뒤에서 새로 물어요. 항공권과, 일부만 담은 답은 10분 뒤에 다시 물어요.
+      return reply(data, 200, gid ? `public, max-age=${30 * DAY}` : fly || 'part' in data ? 'public, max-age=600' : `public, max-age=${DAY / 12}, stale-while-revalidate=600`);
     } catch (e) {
       return reply({ error: String(e) }, 503, 'no-store');
     }

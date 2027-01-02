@@ -9,6 +9,7 @@ import { useMany } from './api.ts';
 import { budgetShortcuts, inBudget, pool } from './budget.ts';
 import { NO_FILTER } from './filter.ts';
 import { BY, byLabel, checked, dateLabel, keyFacts, leaveLabel, man, md, outdated, passengerLabel, pickDay, seenAt, together, won } from './format.ts';
+import { SimLine } from './SimBridge.tsx';
 import { priceNote } from './quotes.ts';
 import { Loosen } from './Loosen.tsx';
 import { eased, heroOf, raise, reach } from './reach.ts';
@@ -231,7 +232,7 @@ function Board(p: Props & { info: Overview }) {
               <span>{people > 1 ? (sum ? '1인 ' : people + '명 ') + won(h.price * (sum ? 1 : people)) : isBulk(h) ? '땡처리' : '일반'}</span>
             </span>
             <Icon name="next" size={18} />
-          </button></li>;
+          </button><SimLine h={h} budget={budget} /></li>;
         })}</ul>
         {options.length > shown.length && <button className="board-more" onClick={() => run({ to: local ? 'region:국내' : 'region:해외' })}>{local ? '국내' : '해외'} {options.length}곳 모두 보기<Icon name="next" size={17} /></button>}
         <p className="inventory">땡처리 {got.bulk}곳{!q.bulkOnly && !q.cheaperOnly && <> · 일반 {got.normal}곳{overlap > 0 && ' · 중복 ' + overlap + '곳'}</>}</p>

@@ -6,6 +6,7 @@ import { compareLinks, compareReturn, isBulk, saving, tradeoffs } from '../share
 import { sellerLink } from '../shared/seller.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { compareRows } from './compare.ts';
+import { SimLine } from './SimBridge.tsx';
 import { again, cantSeat, checked, guide, keyFacts, passengerLabel, pickDay, shareText, won } from './format.ts';
 import { Links } from './Links.tsx';
 import { Instead, type Lost } from './Picks.tsx';
@@ -195,6 +196,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
           <a className="btn" href={seller.url} target="_blank" rel="noreferrer" onClick={(e) => { left.current = true; track('open_seller', { seller: hit.source, special: !!src.bulk, in_budget: !cap || hit.price <= cap }); openOutside(e); }}>{lost ? `판매처에서 ${people}명 조건 확인` : `${src.name}에서 보기`}</a>
         </>}
       </div>
+      {!why && !lost && <SimLine h={hit} detail />}
     </Root>
   );
 }

@@ -2,3 +2,10 @@
   Access-Control-Allow-Origin: *
 /map-key.json
   Access-Control-Allow-Origin: *
+
+/esim.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+/esim-index.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300

@@ -10,6 +10,7 @@
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "build:web": "vite build --mode web && tar -czf dist-web/server-9e95acddf3e00c06.tar.gz server shared data/observed.json package.json",
+    "postbuild:web": "node scripts/esim.ts",
     "build:preview": "vite build --mode preview",
     "build": "vite build && ait build",
     "stickers": "node scripts/stickers.ts"

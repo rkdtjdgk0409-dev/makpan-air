@@ -657,7 +657,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 .city-switch select, .city-switch > span { color: var(--ink); margin-left: auto; padding: 0 1px; border: 0; background: transparent; font-size: 14px; font-weight: 700; }
 .city-switch select { cursor: pointer; min-height: 44px; }
 .inventory, .estimate { font-size: 13px; margin-top: 11px; color: var(--sub); }
-.routes button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'icon trip money' 'icon time money'; align-items: center; gap: 3px 10px; width: 100%; min-height: 86px; padding: 10px 0; color: var(--sub); font-size: 13px; letter-spacing: -.015em; }
+.routes li > button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'icon trip money' 'icon time money'; align-items: center; gap: 3px 10px; width: 100%; min-height: 86px; padding: 10px 0; color: var(--sub); font-size: 13px; letter-spacing: -.015em; }
 .routes li { border-bottom: 1px solid var(--line); }
 .routes .sticker { grid-area: icon; width: 44px; height: 44px; }
 .routes .itinerary { grid-area: trip; align-self: end; }
@@ -687,7 +687,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
   .planner .asks > * { font-size: 13px; padding-left: 7px; }
   .shortcuts { gap: 4px; }
   .shortcuts button { font-size: 13px; padding-inline: 5px; }
-  .routes button { column-gap: 7px; }
+  .routes li > button { column-gap: 7px; }
   .routes b { font-size: 16px; }
   .kinds button { font-size: 14px; padding-inline: 9px; }
 }
@@ -713,7 +713,7 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
   .board-head button, .city-switch select { font-size: 16px; }
   .city-switch button { font-size: 17px; }
   .board .shortcuts button { font-size: 15px; }
-  .board .routes button { min-height: 100px; grid-template-columns: 54px minmax(0,1fr) auto 18px; grid-template-areas: 'icon trip money arrow' 'icon time money arrow'; gap: 3px 14px; font-size: 14px; }
+  .board .routes li > button { min-height: 100px; grid-template-columns: 54px minmax(0,1fr) auto 18px; grid-template-areas: 'icon trip money arrow' 'icon time money arrow'; gap: 3px 14px; font-size: 14px; }
   .board .routes .icon { display: block; grid-area: arrow; }
   .board .routes .sticker { width: 54px; height: 54px; }
   .board .routes b { font-size: 21px; }
@@ -725,15 +725,39 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 }
 @media (min-width: 1050px) {
   .board { padding: 28px 32px; }
-  .board .routes button { grid-template-columns: 56px 1fr 1.15fr auto 18px; grid-template-areas: 'icon trip time money arrow'; gap: 16px; font-size: 15px; }
+  .board .routes li > button { grid-template-columns: 56px 1fr 1.15fr auto 18px; grid-template-areas: 'icon trip time money arrow'; gap: 16px; font-size: 15px; }
   .board .routes .itinerary, .board .routes .time { align-self: center; }
   .routes .time { max-width: 175px; }
 }
 @media (hover: hover) {
-  .routes button:hover b, .specific summary:hover { color: var(--blue); }
+  .routes li > button:hover b, .specific summary:hover { color: var(--blue); }
   .shortcuts button:hover { background: #dbe1ff; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }
+}
+
+/* 항공권과 유심은 서로 다른 화면에서만 탐색해요. */
+.mode-nav { display:flex; justify-content:center; gap:28px; background:white; border-bottom:1px solid var(--line); position:sticky; top:var(--top); z-index:2; max-width:480px; margin:auto; }
+.mode-nav button { min-height:44px; font-weight:700; font-size:15px; color:var(--sub); border-bottom:3px solid transparent; padding-inline:6px; }
+.mode-nav button[aria-pressed=true] { border-color:var(--blue); color:var(--blue); }
+.sim-bridge { padding:0 0 12px; font-size:13px; color:var(--sub); }
+.sim-bridge button { display:flex; align-items:center; justify-content:space-between; gap:6px; background:#f3f6ff; color:var(--deep); font-size:13px; line-height:1.35; min-height:44px; padding:6px 12px; width:100%; border-radius:11px; font-weight:600; }
+.sim-bridge button b { white-space:nowrap; font-size:18px; }
+.sim-bridge i { margin-left:5px; background:#ed790d; width:6px; height:6px; display:inline-block; vertical-align:middle; border-radius:50%; }
+.sim-bridge p { margin:6px 3px 0; text-align:right; }
+.sim-bridge strong { color:var(--ink); font-size:14px; }
+.sim-bridge .excess { color:var(--warn); }
+.sim-foot { padding:6px 18px 20px; }
+.sim-foot button b { font-size:13px; }
+@media(min-width:840px) {
+  .mode-nav { max-width:none; }
+  :root:has(.appbar):has(.home) .mode-nav { top:58px; }
+  .board .sim-bridge { margin-left:66px; }
+}
+@media(min-width:1180px){
+  .board .sim-bridge { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:-10px; }
+  .board .sim-bridge button { width:auto; gap:12px; }
+  .board .sim-bridge p { margin:0 34px 0 0; }
 }
