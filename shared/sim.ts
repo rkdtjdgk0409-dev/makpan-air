@@ -8,10 +8,15 @@ export const markets = [
 ] as const;
 export const vendors = { d:'도시락eSIM', r:'로밍도깨비', p:'해외이심 핀다' };
 export type Vendor = keyof typeof vendors;
+// 2027. 1. 2. 판매처 공식 페이지에서 확인한 환불·상담 조건. 공식 페이지에 없는 것은 비워 둬요.
+export const terms: Partial<Record<Vendor,Pick<Plan,'refund'|'support'|'start'>>> = {
+  r:{refund:'발급 전 환불 가능 · 구매 후 7일 안',support:'연중무휴 24시간 고객센터'},
+  p:{refund:'발급 전 환불 가능 · 결제 후 90일이 지나면 자동 발급',support:'상담원 09:00~19:00 · 주말은 장애 문의만',start:'발급 후 180일 안 (일부 90일)'},
+};
 export type Plan = {
   seller: Vendor; country: string; days: number; mb: number; price: number; url: string; at: number;
   total?: boolean; unlimited?: boolean; hotspot?: boolean; speed?: number; network?: string; carrier?: string;
-  refund?: string; support?: string; reviews?: number; reviewed?: boolean;
+  refund?: string; support?: string; start?: string; reviews?: number; reviewed?: boolean;
 };
 export const day = 86400000;
 export const valid = (x: Plan, now = Date.now()) => {
@@ -24,7 +29,7 @@ export const valid = (x: Plan, now = Date.now()) => {
 };
 // 0은 제한 없는 일일 상품만 뜻해요. 총량형은 전체 유효기간 동안 쓰는 데이터예요.
 export const dailyMB = [500,1024,2048,3072,4096,5120,6144,0];
-export const packMB = [1,2,3,5,7,10,12,15,20,30,40,50].map(gb=>gb*1024);
+export const packMB = [1,2,3,4,5,7,10,15,20,30,40,50].map(gb=>gb*1024);
 export const volume = (mb: number) => !mb ? '무제한' : mb%1024 ? mb+'MB' : mb/1024+'GB';
 export const allowance = (x:Plan) => x.unlimited ? '완전무제한' : (x.total?'총 ':'매일 ')+volume(x.mb);
 export const warning = (x:Plan) => x.hotspot===false ? '핫스팟을 쓸 수 없어요.' :
@@ -43,28 +48,38 @@ export function lowest(plans:Plan[]) {
   for(const p of plans) if(!p.total && p.mb===1024 && p.price<(map.get(simKey(p))?.price??Infinity)) map.set(simKey(p),p);
   return map;
 }
-export const choices = ['핫스팟 필수','완전무제한만','로컬망만','발급 전 환불만'];
+/** 여행 일수를 덮는 1GB 상품 중 가장 싼 것. 더 긴 상품이 더 쌀 때도 있어서 비교 목록과 같은 규칙으로 골라요. */
+export function cheapest(map:Map<string,Plan>,{country,days}:{country:string;days:number}) {
+  let best:Plan|undefined;
+  for(const p of map.values())if(p.country===country && p.days>=days && valid(p) &&
+    (!best || p.price<best.price || p.price===best.price && p.days<best.days))best=p;
+  return best;
+}
+export const choices = ['핫스팟','완전무제한만','로컬망','발급 전 환불','24시간 상담'];
 export type Need = {country:string; days:number; mb:number; total:boolean; exact:boolean; filters:number[]};
 export function selectPlans(plans:Plan[],{country,days,mb,total,exact,filters}:Need) {
   return plans.filter(x=>x.country===country && !!x.total===total &&
-    (total ? x.days>=days : x.days===days) &&
+    x.days>=days &&
     (!mb ? x.unlimited : exact ? x.mb===mb : x.mb>=mb || x.unlimited) &&
-    filters.every(i=>[x.hotspot,x.unlimited,x.network==='로컬망',x.refund?.startsWith('발급 전 환불 가능')][i]))
-    .sort((a,b)=>a.price-b.price || a.seller.localeCompare(b.seller) || b.days-a.days);
+    filters.every(i=>[x.hotspot,x.unlimited,x.network==='로컬망',x.refund?.startsWith('발급 전 환불 가능'),x.support?.includes('24시간 고객센터')][i]))
+    .sort((a,b)=>a.price-b.price || (total ? b.days-a.days : a.days-b.days) || a.seller.localeCompare(b.seller));
 }
 export function recommendations(list: Plan[]) {
   const eligible=list.filter(x=>x.reviewed);
   if(!eligible.length)return [];
   const quality=(x:Plan)=>(x.hotspot?10:0)+(x.unlimited||Number(x.speed)>=256?10:0)+(x.network==='로컬망'?10:0);
-  const trust=(x:Plan)=>(x.refund?.startsWith('발급 전 환불 가능')?10:0)+(x.support?.includes('24시간 상담원')?10:0);
+  const trust=(x:Plan)=>(x.refund?.startsWith('발급 전 환불 가능')?10:0)+(x.support?.includes('24시간 고객센터')?10:0);
   const score=(x:Plan)=>50*list[0].price/x.price+quality(x)+trust(x);
   const picks:{x:Plan;label:string;reason:string}[]=[];
   function add(x:Plan|undefined,label:string,reason:string){
-    if(x && !picks.some(p=>p.x.seller===x.seller))picks.push({x,label,reason});
+    // 한 상품이 여러 추천에 들면 카드 한 장에 합쳐요.
+    const same=picks.find(p=>p.x.url===x?.url);
+    if(same){same.label+='·'+label;if(label==='안심')same.reason+=' '+reason;}
+    else if(x && !picks.some(p=>p.x.seller===x.seller))picks.push({x,label,reason});
   }
   if(eligible[0].price===list[0].price)add(eligible[0],'최저가','같은 조건에서 총액이 가장 낮아요.');
   const best=[...eligible].sort((a,b)=>score(b)-score(a))[0];
   add(best,'균형','가격·조건·지원 합산 '+Math.round(score(best))+'점으로 가장 높아요.');
-  add(eligible.find(x=>trust(x)===20),'안심','발급 전 환불과 24시간 상담원 연결이 가능해요.');
+  add(eligible.find(x=>trust(x)===20),'안심','발급 전 환불이 되고 고객센터를 24시간 열어요.');
   return picks;
 }

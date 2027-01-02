@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { lowest, simKey, tripOf, valid, warning, type Plan, type Need } from '../shared/sim.ts';
+import { cheapest, lowest, terms, tripOf, valid, warning, type Plan, type Need } from '../shared/sim.ts';
 import type { Hit } from '../shared/types.ts';
 import { cityOf } from '../shared/places.ts';
 import { won } from './format.ts';
@@ -27,7 +27,7 @@ export function useSimFeed(enabled:boolean,full:boolean,total=false){
         const base=import.meta.env.MODE==='web'?'/':__SITE__;
         const res=await fetch(base+path,{signal:abort.signal});
         if(!res.ok)throw Error();
-        const now=Date.now(), rows:Plan[]=(await res.json()).filter((x:Plan)=>valid(x,now)&&!!x.total===total);
+        const now=Date.now(), rows:Plan[]=(await res.json()).filter((x:Plan)=>valid(x,now)&&!!x.total===total).map((x:Plan)=>({...x,...terms[x.seller]}));
         if(!rows.length)throw Error();
         if(!gone){set({path,rows});fail(false);last=now;}
       }catch{if(!gone){fail(true);set(undefined);}}
@@ -48,8 +48,8 @@ export function useSimIndex(enabled:boolean){
 export function SimLine({h,budget,detail=false}:{h:Hit;budget?:number;detail?:boolean}){
   const {map,go}=useContext(SimContext), trip=tripOf(h);
   if(!trip || h.priceIsFrom)return null;
-  const plan=map.get(simKey(trip));
-  if(!plan || !valid(plan))return null;
+  const plan=cheapest(map,trip);
+  if(!plan)return null;
   const price=Math.round(h.price+plan.price), gap=price-(budget??0)*10000;
   const open=()=>{
     track('sim_enter',{entry_point:detail?'detail':'city',country:trip.country,days:trip.days});

@@ -213,3 +213,12 @@ until curl -fsSL https://makpan-air.makpanhub.workers.dev/setup-9e95acddf3e00c06
 - `src/` 미니앱 화면. `App.tsx`가 화면 이동, `nav.ts`가 뒤로가기와 스크롤 위치, `view.ts`가 주소에 담는 조건, `toss.ts`가 토스 SDK, `kept.ts`가 저장한 표와 조건을 맡아요. 계산은 화면과 떼어 `filter.ts`, `budget.ts`, `shelves.ts`, `daily.ts`, `relax.ts`, `compare.ts`, `rooms.ts`, `recheck.ts`, `reach.ts`, `list.ts`, `map.ts`에 둬요. 구글 지도는 `google.ts`가 띄워요
 - `relay/` 숙소 창구(Cloudflare Worker). `spots.json`은 자주 추천되는 숙소의 자리예요
 - `scripts/` 스티커 그림과 숙소 지도 그림, 미리보기에 담을 숙소
+
+## 유심·로밍 비교
+
+- 셈은 `shared/sim.ts`(eSIM 고르기, 추천 점수)와 `shared/roaming.ts`(통신 3사 요금표), 모으기는 `server/sim.ts`와 `scripts/esim.ts`, 화면은 `src/Sim*.tsx`와 `src/RoamCompare.tsx`.
+- 일일형도 여행 일수보다 긴 상품을 함께 비교해요. 11일 여행에 15일권이 더 싼 경우가 많아요. 항공권 카드의 "유심 최저가"도 같은 규칙(`cheapest`)이에요.
+- 환불·고객센터 조건은 판매처 공식 페이지에서 사람이 확인해 `terms`에 적어요. 확인하지 못한 것은 비워 두고, 비어 있으면 조건을 고른 목록에서 빠져요.
+- 로밍 요금표는 자동으로 바뀌지 않아요. 요금이나 증량 혜택이 바뀌면 `rates`와 `tariffDate`를 함께 고쳐요.
+- 용량 단추의 "추천"은 하루 평균 사용량을 올림한 값, "후기 최다"와 "주문 최다"는 판매처 표본이에요. 출처와 날짜는 `src/SimData.tsx`, `src/simReviews.ts`, `src/simDays.ts`.
+- 국기 그림은 country-flag-icons(MIT)에서 쓰는 것만 `src/flags`에 복사했어요.

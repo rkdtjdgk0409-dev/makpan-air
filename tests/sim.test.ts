@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { day, valid, lowest, recommendations, selectPlans, type Plan, markets } from '../shared/sim.ts';
+import { cheapest, day, terms, valid, lowest, recommendations, selectPlans, type Plan, markets } from '../shared/sim.ts';
 import { roamingPrices, cappedPasses, requiredMB, type RoamChoice } from '../shared/roaming.ts';
 import { parsePlans } from '../server/sim.ts';
 const at=Date.now();
@@ -75,4 +75,22 @@ test('속도 제한 요금은 무제한 최저가에서 제외하고 참고용�
   assert.deepEqual(roamingPrices({...ask,mb:0}),[]);
   assert.deepEqual(roamingPrices({...ask,filters:[1]}),[]);
   assert.deepEqual(cappedPasses({...ask,mb:0,days:2}).map(x=>x.price),[26400,30000,35200]);
+});
+test('더 긴 상품이 싸면 함께 비교하고, 카드의 최저가도 목록과 같다',()=>{
+  const rows=[{...plan,days:11,price:14900},{...plan,days:15,price:8070},{...plan,days:10,price:100}];
+  const trip={country:'일본',days:11};
+  assert.deepEqual(selectPlans(rows,{...need,...trip}).map(x=>x.price),[8070,14900]);
+  assert.equal(cheapest(lowest(rows),trip)?.price,8070);
+  // 값이 같으면 여행 일수에 가까운 상품이 먼저예요.
+  assert.equal(selectPlans([rows[1],{...rows[0],price:8070}],{...need,...trip})[0].days,11);
+  assert.equal(cheapest(lowest(rows),{country:'일본',days:16}),undefined);
+});
+test('환불과 24시간 상담 조건은 공식 페이지에서 확인한 판매처만 통과하고, 안심 추천이 나온다',()=>{
+  const r={...plan,seller:'r' as const,url:'r',price:5000,hotspot:true,speed:384,...terms.r}, p={...plan,seller:'p' as const,...terms.p};
+  const rows=[plan,r,p];
+  assert.deepEqual(selectPlans(rows,{...need,filters:[3]}).map(x=>x.seller).sort(),['p','r']);
+  assert.deepEqual(selectPlans(rows,{...need,filters:[4]}).map(x=>x.seller),['r']);
+  const cheap={...plan,hotspot:true,network:'로컬망',price:3000};
+  assert.deepEqual(recommendations([cheap,{...r,price:9000}]).map(x=>x.label),['최저가·균형','안심']);
+  assert.deepEqual(recommendations([cheap,{...r,price:3100}]).map(x=>x.label),['최저가','균형·안심']);
 });

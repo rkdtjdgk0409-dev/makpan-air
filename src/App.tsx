@@ -174,10 +174,10 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
           const home=()=>patchPage({name:'home'},true);
           if(!page.steps)home();
           else pop(page.steps,page.direct?home:undefined);
-        }}>항공권</button>
+        }}><Icon name="plane" size={20} />항공권</button>
         <button aria-pressed={page.name==='sim'} onClick={()=>{
           if(page.name==='home'){track('sim_enter',{entry_point:'tab'});push({...startSim(),steps:1});}
-        }}>유심·로밍 비교</button>
+        }}><Icon name="wifi" size={20} />유심·로밍 비교</button>
       </nav>}
       {page.name==='sim' && <Suspense fallback={<main className="sim" role="status">유심·로밍 비교를 열고 있어요…</main>}>
         <SimPage v={page} push={push} patch={patchPage} back={then=>pop(1,then)} />
