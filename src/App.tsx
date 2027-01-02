@@ -9,6 +9,7 @@ import { find, useApi } from './api.ts';
 import { pool, priceRange, startBudget } from './budget.ts';
 import { Compare, Tray } from './Compare.tsx';
 import { applyFilter, NO_FILTER } from './filter.ts';
+import { original } from './quotes.ts';
 import { listOf } from './list.ts';
 import { useStack } from './nav.ts';
 import { Home, SearchForm, type Field } from './Home.tsx';
@@ -72,11 +73,11 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   };
 
   const [shelf, setShelf] = useState<Sort>('save');
-  const [picks, setPicks] = useState(keptPicks), [conds, setConds] = useState(keptConds), [chosen, setChosen] = useState<Hit[]>([]), [total, setTotal] = useState(false);
+  const [picks, setPicks] = useState(keptPicks), [conds, setConds] = useState(keptConds), [chosen, setChosen] = useState<Hit[]>([]), [total, setTotal] = useState(true);
   const tools = useMemo(() => ({
     saved: picks, chosen, total, setTotal,
-    save: (h: Hit) => { track('save', { source: h.source }); togglePick(h, today).then(setPicks); },
-    choose: (h: Hit) => setChosen((l) => (l.some((x) => x.id === h.id) ? l.filter((x) => x.id !== h.id) : [...l, h].slice(0, MAX_COMPARE))),
+    save: (h: Hit) => { track('save', { source: h.source }); togglePick(original(h), today).then(setPicks); },
+    choose: (h: Hit) => setChosen((l) => (l.some((x) => x.id === h.id) ? l.filter((x) => x.id !== h.id) : [...l, original(h)].slice(0, MAX_COMPARE))),
   }), [picks, chosen, total, today]);
   const saved = picks.length + conds.length;
   const kept = (v: ResultsView) => !!condOf(conds, v, today);
@@ -141,7 +142,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   }, [depth]);
 
   const go = (v: ResultsView, entry: string) => { entering(entry); push(v); };
-  const show = (query: Query, max: number) => (hit: Hit, l: RegularFare[] = regular) => push({ name: 'detail', hit, q: query, cap: max, regular: l });
+  const show = (query: Query, max: number) => (hit: Hit, l: RegularFare[] = regular) => push({ name: 'detail', hit: original(hit), q: query, cap: max, regular: l });
   const detail = (view: Omit<DetailView, 'name'>, beside?: boolean) => (
     <Detail key={view.hit.id} view={view} today={today} show={show(view.q, view.cap)} open={(v) => go(v, 'sold_out')} kept={kept} keep={keep} beside={beside} askPeople={() => push({ name: 'guests' })} />
   );
@@ -160,7 +161,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
         </header>
       )}
       {page.name === 'home' && (
-        <Home {...form} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} budget={budget} range={range} setBudget={setBudget}
+        <Home {...form} wide={wide} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} budget={budget} range={range} setBudget={setBudget}
           shelf={shelf} setShelf={setShelf} last={last} run={(p, sort, view) => go({ ...newResults({ ...q, ...p }, budget * 10000, sort), ...view }, 'home')} quick={quick}
           // 예산을 직접 고른 손님이 찾을 때만 예산을 걸어요. 처음에 놓인 예산은 손님이 정한 값이 아니에요.
           search={() => go(newResults(q, picked ? picked * 10000 : 0), 'search_form')} show={show(q, budget * 10000)} today={today} kept={kept} keep={keep} openShare={() => push({ name: 'share' })}
@@ -214,7 +215,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
 function Beside({ view, detail }: { view: ResultsView; detail: (v: Omit<DetailView, 'name'>) => ReactNode }) {
   const { data } = useApi('search', view.q), before = useRef<Omit<DetailView, 'name'>>();
   const list = useMemo(() => data && listOf(view, data.hits), [view, data]);
-  if (data) before.current = list?.lead && { hit: list.lead, q: view.q, cap: view.filter.maxPrice, regular: data.regular };
+  if (data) before.current = list?.lead && { hit: original(list.lead), q: view.q, cap: view.filter.maxPrice, regular: data.regular };
   return (
     <aside className="pane" aria-label="고른 표" aria-busy={!data} {...(!data && { inert: '' })}>
       {before.current ? detail(before.current) : <p className="hint">{!list ? '항공권을 찾고 있어요…' : list.cities?.length || list.far.length ? '도시를 고르면 가장 먼저 볼 표가 여기에 펼쳐져요' : '이 조건에 맞는 표가 없어요'}</p>}

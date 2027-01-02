@@ -10,8 +10,8 @@ export type Sort = keyof typeof SORTS;
 /** 검색 결과 화면 하나의 상태. 방문 기록마다 따로 두어서 뒤로 가도 정렬과 필터가 남아 있어요. */
 export interface ResultsView {
   name: 'results'; q: Query; filter: Filter; sort: Sort; shown: number; grouped: boolean;
-  /** 땡처리 표 대신 일반 항공권 묶음을 열어 뒀으면 normal */
-  tab?: 'normal';
+  /** 탭을 지정하지 않으면 일반·땡처리를 함께 가격순으로 열어요. */
+  tab?: 'normal' | 'bulk';
   /** 예산이 넘는 표까지 펼쳐 뒀는지 */
   over?: boolean;
   /** 링크에 담긴 날짜가 지나서 오늘부터로 바꿨으면 true */
@@ -63,7 +63,7 @@ export function fromUrl(params: URLSearchParams, today: string): ResultsView | u
   // 지난 날짜가 담긴 링크도 지금 살 수 있는 표로 열어요.
   const late = asked.start < today, moved = late && (asked.dateMode === 'exact' || asked.end <= today);
   const q: Query = moved ? { ...asked, dateMode: 'within', start: today, end: addDays(today, SPAN) } : late ? { ...asked, start: today } : asked;
-  return { ...newResults(q), sort: Object.hasOwn(SORTS, sort) ? sort as Sort : 'price', grouped: p.get('list') !== 'all', filter, ...(p.get('tab') === 'normal' && { tab: 'normal' as const }), ...(moved && { moved }) };
+  return { ...newResults(q), sort: Object.hasOwn(SORTS, sort) ? sort as Sort : 'price', grouped: p.get('list') !== 'all', filter, ...(p.get('tab') === 'normal' && { tab: 'normal' as const }), ...(p.get('tab') === 'bulk' && { tab: 'bulk' as const }), ...(moved && { moved }) };
 }
 
 /** 표 하나를 여는 주소. 표가 마감된 뒤에도 같은 노선과 인원, 예산의 지금 목록이 나오게 조건을 함께 담아요. */

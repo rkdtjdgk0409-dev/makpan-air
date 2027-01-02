@@ -10,7 +10,8 @@ export interface PartyTrip { key: string; price: number; airline: string; out: L
 export interface PartyFares { at: string; trips: PartyTrip[] }
 
 /** 편명은 '에어서울 RS379'의 끝 낱말이고, 갈아타면 'KL856·KL1401'이에요. */
-const number = (l?: Leg) => l?.flight?.split(' ').at(-1);
+const normalize = (key: string) => key.replace(/(^|[·/])([A-Z0-9]{2})0+(?=\d)/g, '$1$2');
+const number = (l?: Leg) => l?.flight?.trim().split(/\s+/).at(-1);
 /** 가는 편과 오는 편의 편명, 'RS379/RS302'. 이것이 같으면 같은 표예요. */
 export const flightKey = (h: { out?: Leg; back?: Leg }) => (number(h.out) && number(h.back) ? `${number(h.out)}/${number(h.back)}` : undefined);
 /** 어른 둘이면 '2', 아이 하나와 유아 하나가 더 있으면 '2-1-1' */
@@ -22,8 +23,14 @@ export const partyPath = (h: Hit, q: Party) => ((h.source === 'myrealtrip' || h.
 
 /** 다시 물은 답에서 이 표를 찾아요. 없으면 그 날짜의 가장 싼 일정(low)을 알려 줘요. 판매처가 싼 것부터 스무 개쯤만 주니까, 없다고 해서 마감된 것은 아니에요. */
 export function matchParty(h: Hit, { trips }: PartyFares): { trip: PartyTrip; low?: undefined } | { trip?: undefined; low?: PartyTrip } {
-  const key = flightKey(h), trip = trips.find((t) => t.key === key);
+  const key = flightKey(h), trip = key ? trips.find((t) => normalize(t.key) === normalize(key)) : undefined;
   return trip ? { trip } : { low: trips[0] };
 }
 /** 다시 물은 값으로 바꾼 표. price는 합계를 좌석에 앉는 사람 수로 나눈 1인 평균이에요. */
-export const withParty = (h: Hit, { price, seats, url }: PartyTrip, at: string, people: number): Hit => ({ ...h, price: price / people, seats, url, collectedAt: at, priceIsFrom: undefined });
+export const withParty = (h: Hit, { price, seats, url, bag }: PartyTrip, at: string, people: number): Hit => {
+  const notes = bag === undefined ? h.notes : [
+    ...(h.notes ?? []).filter((n) => !n.startsWith('부치는 짐은')),
+    ...(bag ? [] : ['부치는 짐은 값에 들어 있지 않아요']),
+  ];
+  return { ...h, price: price / people, seats, url, collectedAt: at, priceIsFrom: undefined, notes };
+};

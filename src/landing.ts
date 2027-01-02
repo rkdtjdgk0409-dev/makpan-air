@@ -143,8 +143,8 @@ ${low ? `<p>${cityOf(low.from)}에서 ${short(low.depart)}에 떠나는 <a href=
 const ENOUGH = 3;
 /** 한 공항에서 연차를 하루까지만 쓰고 다녀올 수 있는 해외 표. 비행 시각을 알아야 연차를 셀 수 있어서, 시각이 나온 표만 실어요. */
 export function fromPage(deals: Deal[], slug: string, code: string, site: string, now = Date.now()) {
-  const today = todayKST(now), from = cityOf(code), base = { from: code, when: DAYS, leave: 1 }, own = deals.filter((d) => d.from === code && !isKorea(d.to));
-  const sure = (l: Hit[]) => l.filter((h) => h.confirmed !== false), seen = open(ask(base), own, today), hits = sure(seen), q = newResults({ ...plainQuery(today), from: code, end: addDays(today, DAYS), leave: 1 }).q;
+  const today = todayKST(now), from = cityOf(code), base = { from: code, when: DAYS, leave: 1, to: 'region:해외', sureOnly: 'true' }, own = deals.filter((d) => d.from === code && !isKorea(d.to));
+  const sure = (l: Hit[]) => l.filter((h) => h.confirmed !== false), seen = open(ask(base), own, today), hits = sure(seen), q = newResults({ ...plainQuery(today), from: code, end: addDays(today, DAYS), leave: 1, sureOnly: true }).q;
   const cities = firstOf(hits, (h) => cityOf(h.to)).map((low) => ({ low, city: cityOf(low.to), hits: hits.filter((h) => cityOf(h.to) === cityOf(low.to)) })).filter((c) => c.hits.length >= ENOUGH);
   const inside = new Set(cities.map((c) => c.city)), fit = hits.filter((h) => inside.has(cityOf(h.to))), low = fit[0];
   /** 떠난 공항으로 돌아와 도착하는 날과 시각 */
@@ -157,7 +157,7 @@ export function fromPage(deals: Deal[], slug: string, code: string, site: string
     title: low ? `${from} 출발 연차 하루 해외여행 ${cities.length}곳, 왕복 ${man(low.price)}부터 | 막판항공권` : `${from} 출발 연차 하루 해외여행 | 막판항공권`,
     desc: low ? `${from}에서 떠나 연차를 하루까지만 쓰고 다녀오는 해외 왕복 항공권이에요. ${cities.slice(0, 4).map((c) => `${c.city} ${won(c.low.price)}`).join(', ')}부터. ${from}에 돌아오는 시각까지 보고 고르세요.` : `${from}에서 떠나 연차를 하루까지만 쓰고 다녀오는 해외 왕복 항공권을 모아요.`,
     hero: `${sticker(cities[0]?.city ?? '')}<h1>${from} 출발, 연차 하루로 다녀오는 해외여행</h1>
-<p>${low ? `지금 갈 수 있는 곳은 ${cities.length}곳이고, ${short(low.depart)}에 떠나는 <a href="${esc(dealUrl(low, q))}" rel="nofollow">${cityOf(low.to)} ${price(low)} 표</a>가 가장 싸요. ${home(low)}에 ${from}에 도착해요.` : '지금은 모아 둔 표가 없어요. 새로 나오면 여기에 실어요.'}</p>
+<p>${low ? `조건에 맞는 표가 3개 이상인 도시는 ${cities.length}곳이고, 이 중 ${short(low.depart)}에 떠나는 <a href="${esc(dealUrl(low, q))}" rel="nofollow">${cityOf(low.to)} ${price(low)} 표</a>가 가장 싸요. ${home(low)}에 ${from}에 도착해요.` : '지금은 모아 둔 표가 없어요. 새로 나오면 여기에 실어요.'}</p>
 <a class="btn" href="${esc(ask(base))}">예산과 인원을 정해서 찾기</a>`,
     body: `${part('도시마다 가장 싼 표', cities.length ? table(['도시', '떠나는 날', '1인 왕복', `${from} 도착`], cities.map((c) => [`<a href="${esc(ask({ ...base, to: `city:${c.city}` }))}">${c.city}</a>`, short(c.low.depart), `<b>${price(c.low)}</b>`, home(c.low)])) : '')}
 ${part('연차 없이 다녀오는 표', list(firstOf(fit.filter((h) => leaveDays(h) === 0), (h) => cityOf(h.to)).slice(0, 5)))}

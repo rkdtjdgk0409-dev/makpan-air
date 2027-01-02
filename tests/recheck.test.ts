@@ -33,8 +33,8 @@ test('물은 다음에는 그대로인지, 바뀌었는지, 예산을 넘는지 
   assert.equal(say(h, one, { at, trips: [{ ...trip, price: 270000, seats: undefined }] }, true, 300000, now + 9 * 60_000), '1.1 23:00에 다시 확인하니 280,500원에서 270,000원으로 바뀌었어요.');
 });
 test('이 편이 안 보이면 마감됐다고 하지 않고 같은 날짜의 가장 싼 표를 알려 준다', () => {
-  assert.equal(say(h, two, { at, trips: [low] }), '방금 2명으로 다시 찾아보니 이 항공편은 안 보여요. 같은 날짜에서는 진에어 2명 599,200원이 가장 싸요.');
-  assert.equal(say(h, two, { at, trips: [] }), '방금 2명으로 다시 찾아보니 이 날짜의 표가 안 보여요.');
+  assert.equal(say(h, two, { at, trips: [low] }), '방금 2명으로 다시 찾아보니 이 왕복편은 자동 확인하지 못했어요. 같은 날짜의 다른 표 중 진에어 2명 599,200원이 가장 싸요.');
+  assert.equal(say(h, two, { at, trips: [] }), '방금 2명으로 다시 찾아보니 이 날짜의 가격을 자동 확인하지 못했어요.');
   assert.equal(say(h, two, null), '마이리얼트립에서 2명 값을 받지 못했어요.');
   assert.equal(say(h, two, undefined), '마이리얼트립에 2명 값을 다시 묻고 있어요');
 });

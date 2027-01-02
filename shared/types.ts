@@ -135,6 +135,8 @@ export interface Overview {
   untimed: number[];
   /** 바로 가기(shared/quick.ts)마다 갈 수 있는 도시 수 */
   quick: number[];
+  /** 도시별 최저가만 넘겨 예산 막대를 움직여도 재검색 없이 같은 한도를 적용해요. */
+  quickPrices?: number[][];
   regular: RegularFare[];
   collectedAt?: string;
 }

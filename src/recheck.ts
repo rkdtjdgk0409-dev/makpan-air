@@ -5,7 +5,7 @@ import { SOURCES } from '../shared/sources.ts';
 import { checked, won } from './format.ts';
 
 /** 지금 인원으로 판매처에 다시 물은 결과. found의 hit은 그 인원의 값과 좌석, 링크로 바꾼 표이고, missing의 low는 같은 날짜의 가장 싼 일정이에요. bag은 부치는 짐이 그 값에 들어 있는지(Kiwi.com만), none은 물을 수 없는 판매처예요. */
-export interface Recheck { state: 'none' | 'idle' | 'asking' | 'failed' | 'found' | 'missing'; hit?: Hit; bag?: boolean; low?: PartyTrip; at?: string }
+export interface Recheck { state: 'none' | 'idle' | 'asking' | 'failed' | 'expired' | 'found' | 'missing'; hit?: Hit; bag?: boolean; low?: PartyTrip; at?: string }
 
 /** fares는 창구의 답. 기다리는 중이면 undefined, 받지 못했으면 null이에요. */
 export function recheck(h: Hit, q: Party, fares: PartyFares | null | undefined, asked: boolean): Recheck {
@@ -28,7 +28,8 @@ export function recheckText(h: Hit, q: Party, r: Recheck, cap = 0, now = Date.no
     case 'idle': return people > 1 ? `${many}판매처에 물어봐야 알 수 있어요.` : `${checked(h.collectedAt).replace(' 확인', '에 확인한')} 값이에요.`;
     case 'asking': return `${seller}에 ${who}값을 다시 묻고 있어요`;
     case 'failed': return `${seller}에서 ${who}값을 받지 못했어요.`;
-    case 'missing': return `${when} ${as}다시 찾아보니 ${r.low ? `이 항공편은 안 보여요. 같은 날짜에서는 ${r.low.airline} ${who}${won(r.low.price)}이 가장 싸요.` : '이 날짜의 표가 안 보여요.'}`;
+    case 'expired': return '이전 조회 가격이에요. 현재 인원으로 다시 확인해 주세요.';
+    case 'missing': return `${when} ${as}다시 찾아보니 ${r.low ? `이 왕복편은 자동 확인하지 못했어요. 같은 날짜의 다른 표 중 ${r.low.airline} ${who}${won(r.low.price)}이 가장 싸요.` : '이 날짜의 가격을 자동 확인하지 못했어요.'}`;
   }
   const next = r.hit!.price * people, same = Math.round(next) === total;
   return [

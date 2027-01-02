@@ -164,7 +164,7 @@ test('부산 출발 페이지는 연차 하루까지로 다녀올 수 있고 후
     ...three({}), ...three({ to: 'FUK' }).slice(0, 2), ...three({ to: 'CJU' }), ...three({ to: 'KIX', from: 'ICN' }), ...three({ to: 'CEB', out: undefined, back: undefined }),
     ...three({ to: 'DAD', departFrom: '2027-01-11', departTo: '2027-01-11', stayDays: 5 }), ...three({ to: 'BKK', confirmed: false }),
   ]), t = text(html);
-  assert.match(t, /부산 출발, 연차 하루로 다녀오는 해외여행 지금 갈 수 있는 곳은 1곳/);
+  assert.match(t, /부산 출발, 연차 하루로 다녀오는 해외여행 조건에 맞는 표가 3개 이상인 도시는 1곳/);
   for (const city of ['후쿠오카', '제주', '오사카', '세부', '다낭', '방콕']) assert.ok(!t.split('다른 도시')[0].includes(city), city);
 });
 test('부산 출발 페이지의 표는 날짜와 값, 부산에 도착하는 시각을 먼저 적고, 링크는 같은 조건의 앱 화면을 연다', () => {

@@ -1,3 +1,4 @@
+import type { QuickAsk } from '../shared/quick.ts';
 import type { CityDeal, Overview } from '../shared/types.ts';
 import { isBulk } from '../shared/search.ts';
 
@@ -35,4 +36,16 @@ export function showcase(cities: CityDeal[], budget: number, n: number) {
     ...ok.filter((c) => c.price <= near).sort((a, b) => b.price - a.price),
   ];
   return sureFirst([...list.filter((c) => isBulk(c.low)), ...list.filter((c) => !isBulk(c.low))]).slice(0, n);
+}
+
+/** 바로가기의 숫자와 검색 주소를 한 번에 계산합니다. 한도를 풀려면 별도 버튼을 눌러야 해요. */
+export function budgetShortcuts(asks: QuickAsk[], info: Overview, budget: number) {
+  const limit = budget * 10000;
+  return asks.flatMap((a, i) => {
+    if (a.max && a.max >= limit) return [];
+    const max = a.max || limit, prices = info.quickPrices?.[i];
+    const n = prices?.filter((price) => price <= max).length;
+    if (!info.quick[i] || (a.max && !n)) return [];
+    return [{ ...a, max, n, ...(i === 0 && n !== undefined && info.quick[i] > n ? { more: info.quick[i] } : {}) }];
+  });
 }

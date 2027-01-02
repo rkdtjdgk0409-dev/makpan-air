@@ -12,6 +12,7 @@ function matchFrom(q: string, code: string) {
   return !q || q === code || (q === 'SEL' && (code === 'ICN' || code === 'GMP'));
 }
 function matchTo(q: string, code: string) {
+  if (q === 'region:해외') return !isKorea(code);
   return !q || q === code || (q.startsWith('city:') && cityOf(code) === q.slice(5)) || (q.startsWith('region:') && place(code)?.region === q.slice(7));
 }
 
@@ -109,14 +110,24 @@ export function leading(all: Hit[]) {
 }
 
 /** 첫 화면에 쓰는 요약. 도착지 조건은 쓰지 않아요. 땡처리만 보고 있을 때도 일반 항공권으로 갈 수 있는 곳을 세어 둬요. */
-export function overview(deals: Deal[], q: Query, today: string, regular: RegularFare[]): Overview {
-  const every = searchAll(deals, { ...q, to: '', bulkOnly: false, cheaperOnly: false }, today), all = every.hits.filter((h) => kindOf(h, q)), { hits } = leading(all);
+export function overview(deals: Deal[], q: Query, today: string, regular: RegularFare[], project: (hits: Hit[]) => Hit[] = (hits) => hits): Overview {
+  const every = searchAll(deals, { ...q, to: '', bulkOnly: false, cheaperOnly: false }, today);
+  const priced = project(every.hits), all = priced.filter((h) => kindOf(h, q)), { hits } = leading(all);
   /** 날짜가 그대로인 바로 가기는 이미 찾은 표에서 걸러요. 수만 개를 다시 훑으면 느린 휴대폰에서 첫 화면이 늦게 떠요. */
-  const found = (a: Query) => (a.dateMode === q.dateMode && a.start === q.start && a.end === q.end ? all.filter((h) => fitsTime(h, a)) : sift(deals, a, today).hits);
+  const found = (a: Query) => (a.dateMode === q.dateMode && a.start === q.start && a.end === q.end ? all.filter((h) => fitsTime(h, a)) : project(sift(deals, a, today).hits));
+  const quickPrices = quickAsks(q, today).map((a) => {
+    const lows = new Map<string, number>();
+    for (const h of found(a.q)) {
+      if (a.max && h.price > a.max) continue;
+      const city = cityOf(h.to);
+      lows.set(city, Math.min(lows.get(city) ?? Infinity, h.price));
+    }
+    return [...lows.values()];
+  });
   return {
-    cities: cheapFirst(all), bulk: cheapFirst(every.hits.filter((h) => isBulk(h) && kindOf(h, q))), normal: cheapFirst(every.hits.filter((h) => !isBulk(h))),
+    cities: cheapFirst(all), bulk: cheapFirst(priced.filter((h) => isBulk(h) && kindOf(h, q))), normal: cheapFirst(priced.filter((h) => !isBulk(h))),
     hits, untimed: every.untimed.filter((h) => kindOf(h, q)).map((h) => h.price),
-    quick: quickAsks(q, today).map((a) => new Set(found(a.q).flatMap((h) => (a.max && h.price > a.max ? [] : cityOf(h.to)))).size),
+    quick: quickPrices.map((l) => l.length), quickPrices,
     regular, collectedAt: hits.map((h) => h.collectedAt).sort()[0],
   };
 }

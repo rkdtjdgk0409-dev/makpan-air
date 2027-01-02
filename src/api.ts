@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { quotes } from './quotes.ts';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Deal, Hit, Overview, Query, SearchResponse } from '../shared/types.ts';
 import { toParams } from '../shared/query.ts';
 
@@ -41,6 +42,8 @@ function embedded(data: string) {
 
 /** 서버 주소 없이 만들면 압축한 표 파일에서 찾아요. 웹사이트는 함께 올린 파일을, 토스 앱은 웹사이트의 최신 파일을 받고, 미리보기만 파일에 담아요. 표가 만 개가 넘어서 압축해 넣고 처음 한 번만 풀어요. */
 let snapshot: Promise<Deal[]> | undefined;
+// 가격이 바뀌면 도시별 최저가와 주말 건수까지 원래 검색 조건으로 다시 세요.
+const reprice = new WeakMap<Overview, () => Overview>();
 async function unpack(): Promise<Deal[]> {
   if (import.meta.env.MODE === 'preview') return (await embedded((await import('../data/deals.json.gz?url&inline')).default)).deals;
   // 웹사이트는 압축 파일을 그대로 받아요. 구글은 파일마다 앞의 2MB만 읽는데, 글자로 바꿔 넣으면 그보다 커져요.
@@ -51,12 +54,8 @@ async function unpack(): Promise<Deal[]> {
 const RELAY = import.meta.env.VITE_STAYS_BASE ?? 'https://makpan-stays.makpanhub.workers.dev';
 export const PREVIEW = import.meta.env.MODE === 'preview';
 const answers = new Map<string, Promise<unknown>>();
-/** 다시 물은 항공권 값은 금방 달라져서 10분이 지나면 잊어요. */
-const FLY = 10 * 60_000;
-/** 이미 물어 둔 답이 있는지. 있으면 다시 누르지 않아도 바로 보여 줘요. */
-export const answered = (path: string) => answers.has(path);
 let samples: Promise<Record<string, unknown>> | undefined;
-async function askRelay(path: string) {
+export async function askRelay(path: string) {
   if (PREVIEW) {
     const [file] = Object.values(import.meta.glob<string>('../data/stays.json.gz', { query: '?url&inline', import: 'default' })), found = file && (await (samples ??= file().then(embedded)))[path];
     if (!found) throw new Error(`${path} 답을 담아 두지 않았어요`);
@@ -76,7 +75,6 @@ export function useRelay<T>(paths: string[], wait = 1000) {
       for (const p of paths) {
         if (!answers.has(p)) {
           answers.set(p, askRelay(p).catch(() => { answers.delete(p); return null; }));
-          if (p.startsWith('/fly/')) setTimeout(() => answers.delete(p), FLY);
         }
         answers.get(p)!.then((d) => { if (on) set((g) => ({ ...g, [p]: d as T | null })); });
       }
@@ -112,7 +110,11 @@ async function load<K extends keyof Api>(path: K, ask: Ask<K>): Promise<Api[K]> 
     const today = todayKST(), regular = observedRegular(), q = ask as Query;
     const all: Api = {
       get search() { return { ...searchAll(deals, q, today), regular, sources: [] }; },
-      get overview() { return overview(deals, q, today, regular); },
+      get overview() {
+        const raw = overview(deals, q, today, regular);
+        reprice.set(raw, () => overview(deals, q, today, regular, (hits) => quotes.project(hits, q)));
+        return raw;
+      },
       get deals() { return byId(deals, ask as string[], today); },
     };
     return all[path];
@@ -141,7 +143,16 @@ export function useApi<K extends keyof Api>(path: K, ask: Ask<K>) {
     askOnce(key, path, ask).then(() => { if (on) redraw((n) => n + 1); }, () => { if (on) setFailed(key); });
     return () => { on = false; };
   }, [key, failed, old]);
-  return { data: kept?.data as Api[K] | undefined, failed: !kept && failed === key, retry: () => setFailed('') };
+  const revision = useSyncExternalStore(quotes.subscribe, quotes.snapshot);
+  const data = useMemo(() => {
+    const raw = kept?.data as Api[K] | undefined;
+    if (!raw || !revision) return raw;
+    if (path === 'overview') return (reprice.get(raw as Overview)?.() ?? raw) as Api[K];
+    if (path !== 'search') return raw;
+    const list = raw as SearchResponse;
+    return { ...list, hits: quotes.project(list.hits, ask as Query), untimed: quotes.project(list.untimed, ask as Query) } as Api[K];
+  }, [kept, revision, key]);
+  return { data, failed: !kept && failed === key, retry: () => setFailed('') };
 }
 /** 여러 조건을 한꺼번에 물어요. 아직 받지 못한 조건은 undefined예요. */
 export function useMany<K extends 'search' | 'overview'>(path: K, list: Query[]) {

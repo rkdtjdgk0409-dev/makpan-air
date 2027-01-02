@@ -1,17 +1,18 @@
-import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Hit, Overview, Query, RegularFare } from '../shared/types.ts';
-import { fromLabel, toLabel } from '../shared/places.ts';
+import { fromLabel, isKorea, toLabel } from '../shared/places.ts';
 import { addDays } from '../shared/dates.ts';
 import { quickAsks, type QuickAsk } from '../shared/quick.ts';
 import { isBulk } from '../shared/search.ts';
 import { cityLinks, INTRO, TERMS } from './about.ts';
 import { useMany } from './api.ts';
-import { inBudget, pool, showcase } from './budget.ts';
+import { budgetShortcuts, inBudget, pool } from './budget.ts';
 import { NO_FILTER } from './filter.ts';
-import { BY, byLabel, checked, dateLabel, keyFacts, leaveLabel, man, md, outdated, passengerLabel, seenAt, together, UNSURE, UNTIMED, won } from './format.ts';
+import { BY, byLabel, checked, dateLabel, keyFacts, leaveLabel, man, md, outdated, passengerLabel, pickDay, seenAt, together, won } from './format.ts';
+import { priceNote } from './quotes.ts';
 import { Loosen } from './Loosen.tsx';
 import { eased, heroOf, raise, reach } from './reach.ts';
-import { StickerRow } from './Row.tsx';
+import { StickerRow, Tools } from './Row.tsx';
 import { shelves } from './shelves.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 import { trackOnce } from './toss.ts';
@@ -20,6 +21,7 @@ import { newResults, type ResultsView, type Sort } from './view.ts';
 export type Field = 'from' | 'to' | 'dates' | 'people';
 interface FormProps { q: Query; patch: (p: Partial<Query>) => void; open: (v: Field) => void }
 interface Props extends FormProps {
+  wide: boolean;
   info?: Overview; busy: boolean; failed: boolean; retry: () => void;
   /** 1인 예산과 막대의 양 끝, 만원 */
   budget: number; range: { min: number; max: number }; setBudget: (n: number) => void;
@@ -84,11 +86,10 @@ function Offers({ q, patch, info, today, budget, setBudget }: Props & { info: Ov
 }
 
 function Hero(p: Props & { info: Overview }) {
-  const { q, patch, info, busy, today, budget, range: { min, max }, setBudget, run, quick, kept, keep } = p;
+  const { q, patch, info, busy, today, budget, range: { min, max }, setBudget, run, kept, keep } = p;
   const trip = q.trip === 'round' ? '왕복' : '편도', old = outdated(info.collectedAt), state = heroOf(info, budget), got = reach(info, budget), view = newResults({ ...q, to: '' }, state === 'none' ? 0 : budget * 10000), saved = kept(view);
   /** 땡처리는 없고 일반 항공권만 있어요. */
   const some = state === 'normal' || state === 'wait', dates = `${md(q.start)} ~ ${md(q.end)}`;
-  const asks = quickAsks(q, today).map((a, i) => ({ ...a, n: info.quick[i] })).filter((a) => a.n);
   useEffect(() => { if (!busy) trackOnce('home', 'home', { state, special: got.bulk, normal: got.normal, all: got.total, budget, people: q.adult + q.child, leave: q.leave }, 'impression'); }, [busy]);
   const save = (main: boolean) => <>
     <button className={main ? 'btn light wide' : 'btn clear wide'} aria-pressed={saved} onClick={() => keep(view)}><Icon name="save" />{saved ? '저장한 조건이에요' : '이 조건 저장하기'}</button>
@@ -103,38 +104,23 @@ function Hero(p: Props & { info: Overview }) {
       </div>
     );
   }
-  const shown = showcase(info.cities, budget, got.total > 6 ? 5 : 6), rest = got.total - shown.length, low = pool(info)[0].price, up = Math.ceil(low / 10000);
-  const regular = (main: boolean) => <button className={main ? 'btn light wide' : 'btn clear wide'} onClick={() => run({ to: '', bulkOnly: false, cheaperOnly: false }, undefined, { tab: 'normal' })}>일반 항공권 {got.normal}곳 보기</button>;
+  const low = pool(info)[0].price, up = Math.ceil(low / 10000);
+  const regular = (main: boolean) => <button className={main ? 'btn light wide' : 'btn clear wide'} disabled={busy} onClick={() => run({ to: '', bulkOnly: false, cheaperOnly: false }, undefined, { tab: 'normal' })}>일반 항공권 {got.normal}곳 보기</button>;
   return (
     <div className="live" aria-busy={busy}>
-      <h1>{some && '1인 '}{trip} <span className="tag">{budget}만원</span>{some ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `일반 항공권은 ${got.normal}곳 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
+      <h1>1인 {trip} <span className="tag">{budget}만원</span>{some ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `${got.normal}곳에 갈 수 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
       <p className="lead">{{
-        all: `${dates}, 1인 최저가예요`, normal: <>{dates}에 떠나는 땡처리는 없어요. <span className="whole">{[got.abroad && `해외 ${got.abroad}곳`, got.home && `국내 ${got.home}곳`].filter(Boolean).join(', ')}이에요.</span></>,
+        all: `${dates} · ${passengerLabel(q)}`, normal: `${dates} · 일반 항공권 기준`,
         wait: `${dates}에 떠나는 일반 항공권은 ${got.normal}곳 있어요.`, low: `1인당 ${man(low - budget * 10000)}을 올리면 ${together(q)} 갈 수 있어요`,
       }[state]}</p>
       {old && <p className="lead">{old}</p>}
       <Range name="budget" label={`1인 ${trip} 예산`} value={budget} min={min} max={max} say={`${budget}만원, 땡처리 ${got.bulk}곳, 일반 항공권 ${got.normal}곳`} set={setBudget} />
       <p className="ends" aria-hidden="true"><span>{min}만원</span><span>{max}만원</span></p>
-      {got.total > 0 && <>
-        <p className="legend"><span className="bulk">땡처리 {got.bulk}곳</span>{!q.bulkOnly && !q.cheaperOnly && <span>일반 항공권 {got.normal}곳</span>}</p>
-        <ul className="wall" style={{ '--rows': info.cities.length > 3 ? 2 : 1 } as CSSProperties}>
-          {shown.map((c) => {
-            const note = keyFacts(c.low, 1).find((t) => t === UNSURE || t === UNTIMED), bulk = isBulk(c.low);
-            return (
-              <li key={c.city}><button onClick={() => run({ to: `city:${c.city}` }, undefined, { tab: bulk ? undefined : 'normal' })} aria-label={`${c.city} ${bulk ? '땡처리' : '일반 항공권'} ${man(c.price)}부터, 표 ${c.count}개${note ? `, 최저가는 ${note}` : ''}`}>
-                <Sticker city={c.city} size={92} now />
-                <span className={bulk ? 'tag' : 'tag plain'}><span>{c.city}</span><b>{man(c.price)}<small>~</small></b></span>
-                {note && <em>{note}</em>}
-              </button></li>
-            );
-          })}
-          {rest > 0 && <li key="rest"><button className="rest" onClick={() => run({ to: '' })}>{rest}곳<br />더 보기</button></li>}
-        </ul>
-      </>}
-      {state === 'low' ? <button className="btn light" onClick={() => setBudget(up)}>예산을 {up}만원으로 올리기</button> : state === 'normal' ? <>{regular(true)}{save(false)}</> : state === 'wait' && <>{save(true)}{regular(false)}</>}
-      {some && <Offers {...p} />}
-      {asks.length > 0 && <ul className="quick" aria-label="바로 가기">{asks.map((a) => <li key={a.name}><button onClick={() => quick(a)}>{a.name} <b>{a.n}곳</b></button></li>)}</ul>}
-      <p className="small">{got.untimed > 0 && `시간 미확인으로 제외한 표 ${got.untimed.toLocaleString('ko-KR')}개. `}가격과 남은 좌석은 예약 전에 확인해 주세요.</p>
+      {state === 'all' && <button className="btn light wide" disabled={busy} onClick={() => run({ to: '' })}>예산 안에 있는 {got.total}곳 보기<Icon name="to" /></button>}
+      {state === 'low' ? <button className="btn light" onClick={() => setBudget(up)}>예산을 {up}만원으로 올리기</button> : state === 'normal' ? regular(true) : state === 'wait' && <>{save(true)}{regular(false)}</>}
+      {state === 'wait' && <Offers {...p} />}
+
+      {got.untimed > 0 && <p className="small">비행 시각 미확인으로 {got.untimed.toLocaleString('ko-KR')}개 제외</p>}
     </div>
   );
 }
@@ -205,20 +191,81 @@ function Shelves({ q, info, today, budget, last, show, run, shelf, setShelf }: P
   );
 }
 
+/** 스티커와 가격, 실제 일정을 같은 줄에 두고 같은 조건의 도시별 검색으로 이어 줘요. */
+function Board(p: Props & { info: Overview }) {
+  const { info, q, budget, today, quick, run, kept, keep, busy } = p;
+  const { total, setTotal } = useContext(Tools);
+  const [domestic, setDomestic] = useState(false);
+  const people = q.adult + q.child, sum = total && people > 1;
+  const got = reach(info, budget);
+  const local = got.abroad === 0 || (domestic && got.home > 0);
+  const options = inBudget(info.cities, budget).filter((c) => isKorea(c.low.to) === local);
+  const shown = options.slice(0, 4), overlap = got.bulk + got.normal - got.total;
+  const view = newResults({ ...q, to: '' }, budget * 10000);
+  const asks = budgetShortcuts(quickAsks(q, today), info, budget);
+  return (
+    <section className="board" aria-label="예산 안의 여행지" aria-busy={busy}>
+      {asks.length > 0 && <div className="shortcuts" role="group" aria-label="바로 가기">
+        {asks.map((a) => <button key={a.name} disabled={busy} onClick={() => quick(a)}>{a.name}{a.n !== undefined && <b>{a.n}곳</b>}</button>)}
+      </div>}
+      {got.total > 0 && <>
+        <div className="board-head">
+          <h2>예산에 맞는 여행지</h2>
+          <button disabled={busy} aria-pressed={kept(view)} onClick={() => keep(view)}><Icon name="save" size={17} />{kept(view) ? '저장됨' : '조건 저장'}</button>
+        </div>
+        <div className="city-switch">
+          <button aria-pressed={!local} disabled={!got.abroad} onClick={() => setDomestic(false)}>해외 {got.abroad}곳</button>
+          <button aria-pressed={local} disabled={!got.home} onClick={() => setDomestic(true)}>국내 {got.home}곳</button>
+          {people > 1 ? <select value={sum ? 'total' : 'one'} aria-label="가격 표시 기준" onChange={(e) => setTotal(e.target.value === 'total')}>
+            <option value="total">{people}명 합계</option><option value="one">1인 가격</option>
+          </select> : <span>1인 가격</span>}
+        </div>
+        <ul className="routes">{shown.map(({ city, low: h }) => {
+          const day = pickDay(h) ? md(h.depart) + '부터 출발' : md(h.depart) + (h.ret ? ' ~ ' + md(h.ret) : '');
+          const detail = [...keyFacts(h, 1), priceNote(h)].filter(Boolean).join(' · ');
+          return <li key={city}><button disabled={busy} onClick={() => run({ to: 'city:' + city })}>
+            <Sticker city={city} size={54} now />
+            <span className="itinerary"><b>{city}</b><span>{day}{h.direct !== undefined && (h.direct ? ' · 직항' : ' · 경유')}</span></span>
+            <span className="time">{detail || h.airline}</span>
+            <span className="fare"><b>{won(h.price * (sum ? people : 1))}{h.priceIsFrom && '~'}</b>
+              <span>{people > 1 ? (sum ? '1인 ' : people + '명 ') + won(h.price * (sum ? 1 : people)) : isBulk(h) ? '땡처리' : '일반'}</span>
+            </span>
+            <Icon name="next" size={18} />
+          </button></li>;
+        })}</ul>
+        {options.length > shown.length && <button className="board-more" onClick={() => run({ to: local ? 'region:국내' : 'region:해외' })}>{local ? '국내' : '해외'} {options.length}곳 모두 보기<Icon name="next" size={17} /></button>}
+        <p className="inventory">땡처리 {got.bulk}곳{!q.bulkOnly && !q.cheaperOnly && <> · 일반 {got.normal}곳{overlap > 0 && ' · 중복 ' + overlap + '곳'}</>}</p>
+        <p className="estimate">세금·유류할증료 포함{people > 1 && ' · 인원별 예상 금액'}입니다. 최종 가격과 좌석은 판매처에서 확인하세요.</p>
+      </>}
+      {asks[0]?.more && <button className="uncap" disabled={busy} onClick={() => quick({ ...asks[0], max: 0 })}>{asks[0].name} 예산 풀고 {asks[0].more}곳 보기<Icon name="next" size={15} /></button>}
+      {heroOf(info, budget) === 'normal' && <div className="other-dates"><Offers {...p} /></div>}
+      {!got.total && <p className="estimate">조건을 바꾸면 이곳에 날짜와 가격이 함께 나와요.</p>}
+    </section>
+  );
+}
+
 export function Home(p: Props) {
   const { info, failed, retry, search, news, openShare } = p;
   return (
     <main className="home" tabIndex={-1}>
-      <div className="hero">
-        {news}
-        <Asked {...p} />
-        {info ? <Hero {...p} info={info} /> : failed ? (
-          <div role="alert"><h1>항공권을<br />불러오지 못했어요</h1><p className="lead">인터넷 연결을 확인하고 다시 시도해 주세요.</p><button className="btn light" onClick={retry}>다시 시도</button></div>
-        ) : (
-          <div role="status" aria-label="항공권을 찾고 있어요…"><div className="ghost title" /><div className="ghost line" /><div className="wall">{Array.from({ length: 6 }, (_, i) => <div className="ghost round" key={i} />)}</div></div>
-        )}
+      <div className="home-start">
+        <div className="planner">
+          <div className="hero">
+            {news}
+            <Asked {...p} />
+            {info ? <Hero {...p} info={info} /> : failed ? (
+              <div role="alert"><h1>항공권을<br />불러오지 못했어요</h1><p className="lead">인터넷 연결을 확인하고 다시 시도해 주세요.</p><button className="btn light" onClick={retry}>다시 시도</button></div>
+            ) : (
+              <div role="status" aria-label="항공권을 찾고 있어요…"><div className="ghost title" /><div className="ghost line" /><div className="wall">{Array.from({ length: 6 }, (_, i) => <div className="ghost round" key={i} />)}</div></div>
+            )}
+          </div>
+          <details className="specific" open={p.wide || !!p.q.to}>
+            <summary>도시와 날짜로 직접 검색<Icon name="down" /></summary>
+            <SearchForm {...p} run={search} />
+          </details>
+        </div>
+        {info && <Board {...p} info={info} />}
       </div>
-      <SearchForm {...p} run={search} />
 
       {info && <Shelves {...p} info={info} />}
       <section className="part share"><button className="more" onClick={openShare}>친구에게 공유하기</button></section>

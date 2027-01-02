@@ -3,9 +3,9 @@ import type { Hit, Query } from '../shared/types.ts';
 import { cityOf } from '../shared/places.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { useApi } from './api.ts';
-import { askText, caps, compareRows, costOf, fits, replyText, similar } from './compare.ts';
-import { sorted } from './filter.ts';
-import { BY, byLabel, condLine, days, leaveLabel, man, passengerLabel } from './format.ts';
+import { askText, caps, compareRows, costOf, extraNight, fits, replyText, similar } from './compare.ts';
+import { bagIn, sorted } from './filter.ts';
+import { BY, byLabel, cantSeat, condLine, days, leaveLabel, md, man, passengerLabel, pickDay } from './format.ts';
 import { Wait } from './Picks.tsx';
 import { useRecheck } from './Recheck.tsx';
 import { Failed, FEES, Tools } from './Row.tsx';
@@ -64,7 +64,7 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
   const { list: checks, ask: recheck, retry: reask } = useRecheck(listed, q), { list: stays, retry: restay } = useStays(listed, q, today);
   const hits = listed.map((h, i) => checks[i].hit ?? h), costs = checks.map((c, i) => costOf(c, stays[i], people));
   // 동행의 답장에는 두 사람 모두 갈 수 있는 조건이 담겨 와요.
-  const [mine, setMine] = useState<Pick<Query, 'leave' | 'by'>>({}), need = stricter(q, mine), why = hits.map((h) => (ask || pick ? fits(h, need) : '')), picked = hits.find((h) => h.id === pick);
+  const [mine, setMine] = useState<Pick<Query, 'leave' | 'by'>>({}), need = stricter(q, mine), why = hits.map((h) => cantSeat(h, people) || (ask || pick ? fits(h, need) : '')), picked = hits.find((h) => h.id === pick);
   const [said, setSaid] = useState<string>();
   useEffect(() => { if (data) trackOnce(`compare ${ids}`, 'show_compare', { mode: ask ? 'ask' : pick ? 'reply' : 'own', count: listed.length, gone }, 'impression'); }, [!!data]);
 
@@ -72,21 +72,24 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
     const url = compareUrl({ ...view, ...next });
     setSaid(await send(text, url, new URL(url, import.meta.env.MODE === 'web' ? location.href : __SITE__).href) || undefined);
   };
-  const invite = () => { track('ask_friend', { count: hits.length, people }); pass(askText(hits, costs, people), { ids: hits.map((h) => h.id), ask: true, pick: undefined }); };
+  const invite = () => { track('ask_friend', { count: hits.length, people }); pass(askText(hits, costs, people, bag), { ids: hits.map((h) => h.id), ask: true, pick: undefined }); };
   const reply = (h: Hit) => { track('reply', { count: hits.length, leave: mine.leave, by: mine.by }); pass(replyText(h, mine), { ids: hits.map((x) => x.id), q: { ...q, ...need }, ask: undefined, pick: h.id }); };
 
   const rows = compareRows(hits, q, today, { costs, cap, bag, ask: () => '판매처 확인' }), asking = checks.some((c) => c.state === 'asking');
+  const more = extraNight(hits, costs, people, bag);
+  const needsCheck = checks.some((c) => ['idle', 'expired', 'failed'].includes(c.state));
+  const needsBag = bag && hits.some((h, i) => !(costs[i].bag ?? bagIn(h)));
   // 동행은 값과 연차, 오가는 시각까지 보고 고르고, 나는 값 바로 아래에서 다시 확인하거나 보내요.
   const at = ask ? rows.findIndex((r) => r.name === '오는 편') + 1 : rows.findIndex((r) => r.name === '쓰는 연차');
   const col = (i: number) => (why[i] ? ' off' : hits[i].id === pick ? ' chosen' : '');
   const acts = ask ? (
-    <tr className="picks">{hits.map((h, i) => <td key={h.id} className={col(i)}><button className="btn" disabled={!!why[i]} onClick={() => reply(h)} aria-label={`${cityOf(h.to)} ${days(h)} 일정이 좋다고 답장하기`}>이 일정이 좋아요</button></td>)}</tr>
+    <tr className="picks">{hits.map((h, i) => <td key={h.id} className={col(i)}><button className="btn" disabled={!!why[i] || costs[i].missing} onClick={() => reply(h)} aria-label={`${cityOf(h.to)} ${days(h)} 일정이 좋다고 답장하기`}>이 일정이 좋아요</button></td>)}</tr>
   ) : (
     <tr><td colSpan={hits.length} className="tools">
       <p>{costs.some((c) => c.stay !== undefined) && '숙소는 그 일정에 묵을 수 있는 곳 가운데 가장 싼 값이에요. '}식비, 공항 이동비, 추가 짐값은 빠져 있어요. 항공권과 숙소는 따로 예약해요.</p>
       <div>
-        {checks.some((c) => c.state !== 'none') && <button className="btn sub" disabled={asking} onClick={checks.some((c) => c.state === 'failed') ? reask : recheck}>{asking ? '판매처에 묻고 있어요' : `${many}가격 다시 확인하기`}</button>}
-        <button className="btn" onClick={invite}>{people > 1 ? '동행과 비교하기' : '친구에게 물어보기'}</button>
+        {(needsCheck || asking) && <button className="btn sub" disabled={asking} onClick={checks.some((c) => c.state === 'failed') ? reask : recheck}>{asking ? '판매처에 묻고 있어요' : `${many}가격 다시 확인하기`}</button>}
+        <button className="btn" disabled={hits.every((h) => !!cantSeat(h, people))} onClick={invite}>{people > 1 ? '동행과 비교하기' : '친구에게 물어보기'}</button>
       </div>
       <p>받은 사람은 가입 없이 자기 연차와 돌아올 시각을 넣어 보고 답장할 수 있어요.</p>
     </td></tr>
@@ -118,8 +121,12 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
               <button className="chip" aria-pressed={!!bag} onClick={() => change({ bag: bag ? undefined : true })}>부치는 짐 필요</button>
             </>}
           </div>
+          {needsBag && <p className="alert-cost" role="status">부치는 짐이 포함되지 않거나 요금을 모르는 표는 수하물 비용을 확인해야 예산과 비교할 수 있어요.</p>}
+          {more && <p className="night-delta" role="status">{more}</p>}
           <table className="versus-table" style={{ '--n': hits.length } as CSSProperties}>
-            <thead><tr>{hits.map((h, i) => <th key={h.id} scope="col" className={col(i)}><b>{cityOf(h.to)}</b><span>{cityOf(h.from)} 출발</span><span>{h.airline}</span><span>{SOURCES[h.source].name}</span>{why[i] ? <em>{why[i]}</em> : h.id === pick && <em>동행이 골랐어요</em>}</th>)}</tr></thead>
+            <thead><tr>{hits.map((h, i) => <th key={h.id} scope="col" className={col(i)}><b>{cityOf(h.to)}</b>
+              <strong>{md(h.depart)}{pickDay(h) ? '부터' : h.ret && ` ~ ${md(h.ret)}`}</strong>
+              <span>{costs[i].nights ? `${costs[i].nights}박 · ` : ''}{cityOf(h.from)} 출발</span>{why[i] ? <em>{why[i]}</em> : h.id === pick && <em>동행이 골랐어요</em>}</th>)}</tr></thead>
             {rows.map((r, k) => (
               <Fragment key={r.name}>
                 {k === at && <tbody>{acts}</tbody>}
@@ -129,7 +136,12 @@ export function Compare({ view, given, today, change, askPeople, show, open, kep
                 </tbody>
               </Fragment>
             ))}
-            <tfoot><tr>{hits.map((h) => <td key={h.id}><button className="btn sub" onClick={() => show(h)} aria-label={`${cityOf(h.to)} ${days(h)} 표 보기`}>표 보기</button></td>)}</tr></tfoot>
+            <tfoot><tr>{hits.map((h) => <td key={h.id}>
+              <p>{h.airline}<br />{SOURCES[h.source].name}</p>
+              {cantSeat(h, people)
+                ? <button className="btn sub" onClick={() => open(newResults({ ...q, trip: h.trip, from: h.from, to: `city:${cityOf(h.to)}` }, view.max))}>{people}명이 탈 표 찾기</button>
+                : <button className="btn sub" onClick={() => show(h)} aria-label={`${cityOf(h.to)} ${days(h)} 표 보기`}>표 보기</button>}
+            </td>)}</tr></tfoot>
           </table>
           {said && <p className="saying" role="status">{said}</p>}
           <p className="fine">‘판매처 확인’은 목록에 나와 있지 않아 표를 파는 곳에서 봐야 하는 항목이에요.{stays.some((s) => s.state === 'failed') && <> 숙소 요금을 받지 못한 일정이 있어요. <button className="link" onClick={restay}>다시 묻기</button></>}</p>

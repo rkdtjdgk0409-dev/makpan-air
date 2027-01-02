@@ -21,12 +21,12 @@ const ids = (l: { id: string }[]) => l.map((h) => h.id);
 
 test('땡처리와 일반을 바꾸면, 옆에 펼친 표도 바뀐 목록의 첫 표가 된다', () => {
   // 땡처리 둘째 줄을 골라 둔 채로 탭을 바꿔요.
-  const picked = view({ peek: '땡2' });
+  const picked = view({ peek: '땡2', tab: 'bulk' });
   assert.deepEqual([ids(at(picked).rows), at(picked).lead?.id], [['땡1', '땡2', '땡3'], '땡2']);
   const normal = at({ ...picked, tab: 'normal' });
   assert.deepEqual([ids(normal.rows), normal.lead?.id], [['일1', '일2', '일3'], '일1']);
   // 돌아오면 골라 둔 표가 다시 목록에 있어서 그 표예요.
-  assert.equal(at({ ...picked, tab: undefined }).lead?.id, '땡2');
+  assert.equal(at({ ...picked, tab: 'bulk' }).lead?.id, '땡2');
 });
 test('아무것도 고르지 않았으면 첫 표를, 표가 없거나 아직 받지 못했으면 아무 표도 펼치지 않는다', () => {
   assert.equal(at(view()).lead?.id, '땡1');
@@ -35,12 +35,12 @@ test('아무것도 고르지 않았으면 첫 표를, 표가 없거나 아직 �
 });
 test('옆에 펼친 표는 언제나 목록에 보이는 줄이다', () => {
   // 더 보기를 누르기 전의 줄, 접어 둔 예산 밖의 줄은 보이지 않아요.
-  assert.deepEqual([at(view({ peek: '땡3', shown: 2 })).lead?.id, at(view({ peek: '땡3', shown: 3 })).lead?.id], ['땡1', '땡3']);
-  const capped = view({ peek: '땡3', filter: { ...view().filter, maxPrice: 300000 } });
+  assert.deepEqual([at(view({ tab: 'bulk', peek: '땡3', shown: 2 })).lead?.id, at(view({ tab: 'bulk', peek: '땡3', shown: 3 })).lead?.id], ['땡1', '땡3']);
+  const capped = view({ tab: 'bulk', peek: '땡3', filter: { ...view().filter, maxPrice: 300000 } });
   assert.deepEqual([ids(at(capped).rows), ids(at(capped).beyond), at(capped).lead?.id, at({ ...capped, over: true }).lead?.id], [['땡1', '땡2'], ['땡3'], '땡1', '땡3']);
 });
 test('도시별로 볼 때도 땡처리와 일반을 나눠 세고, 도시마다 그 종류에서 가장 싼 표를 보여 준다', () => {
-  const all = view({ filter: { ...view().filter, maxPrice: 300000 } }, { to: '' }), bulk = at(all), normal = at({ ...all, tab: 'normal' });
+  const all = view({ filter: { ...view().filter, maxPrice: 300000 } }, { to: '' }), bulk = at({ ...all, tab: 'bulk' }), normal = at({ ...all, tab: 'normal' });
   assert.deepEqual([bulk.count, normal.count], [{ bulk: 2, normal: 2 }, { bulk: 2, normal: 2 }]);
   const names = (l?: { city: string; price: number }[]) => l?.map((c) => [c.city, c.price]);
   assert.deepEqual([names(bulk.cities), names(normal.cities)], [[['후쿠오카', 200000], ['구마모토', 286000]], [['오사카', 150000], ['구마모토', 289000]]]);
@@ -51,7 +51,7 @@ test('도시별로 볼 때도 땡처리와 일반을 나눠 세고, 도시마다
 });
 test('고른 종류의 표가 없으면 있는 쪽을 보여 준다', () => {
   const kind = (deals: Deal[], o: Partial<ResultsView> = {}) => at(view(o), deals).kind;
-  assert.deepEqual([kind([regular('일', 1)]), kind([deal('땡', 1)], { tab: 'normal' }), kind([deal('땡', 1), regular('일', 1)]), kind([])], ['normal', 'bulk', 'bulk', 'bulk']);
+  assert.deepEqual([kind([regular('일', 1)]), kind([deal('땡', 1)], { tab: 'normal' }), kind([deal('땡', 1), regular('일', 1)]), kind([])], ['normal', 'bulk', 'all', 'bulk']);
   // 예산 안에는 없고 예산을 넘는 일반 항공권만 있을 때
   assert.equal(at(view({ filter: { ...view().filter, maxPrice: 100 } }), [regular('일', 200)]).kind, 'normal');
 });

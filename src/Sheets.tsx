@@ -91,6 +91,7 @@ export function PlaceSheet({ from, value, cities, pick, more }: PlaceProps & { m
           right={price && (price.has(c.city) ? `${man(price.get(c.city)!)}~` : '표 없음')} />
       )) : <>
         <button className="box any" aria-pressed={!value} onClick={() => pick('')}>전 세계 어디든지</button>
+        <button className="box any" aria-pressed={value === 'region:해외'} onClick={() => pick('region:해외')}>해외 어디든지</button>
         {price && <p className="hint">회색 칸은 지금 조건에 표가 없는 도시예요</p>}
         {Object.entries(POPULAR).map(([region, popular]) => {
           const all = citiesIn(region, from), list = popular.filter((c) => all.includes(c));

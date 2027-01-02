@@ -602,8 +602,6 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
 /* 넓은 화면에서는 조건, 목록, 고른 표를 나란히 놓아요. */
 @media (min-width: 1024px) {
   .appbar > div { max-width: 1240px; }
-  /* 첫 화면은 컴퓨터에서도 휴대폰 폭의 한 장이라, 머리글도 그 폭에 맞춰요. */
-  :root:has(.home) .appbar { max-width: 480px; margin: 0 auto; }
   .panes { display: grid; grid-template-columns: 310px minmax(0, 1fr) 400px; align-items: start; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px; }
   .panes > main { max-width: none; width: 100%; min-height: 0; border-radius: 16px; }
   .panes .top { padding-top: 14px; }
@@ -626,6 +624,116 @@ main:has(~ .tray), .panes:has(~ .tray) { padding-bottom: calc(92px + env(safe-ar
   .panel { max-height: calc(100dvh - 80px); border-radius: 22px; }
   .body.tall { flex-basis: 720px; }
 }
+/* 검색과 결과를 같은 화면에서 볼 수 있도록 두 영역의 폭을 따로 잡아요. */
+.planner .hero { padding: 8px 18px 14px; }
+.planner .tag { margin-right: .15em; }
+.planner .hero .small { margin-top: 7px; }
+.planner .asks { margin: 0 0 10px; }
+.planner .asks > * { font-size: 14px; }
+.planner h1 { font-size: clamp(24px, 6.8vw, 29px); }
+.planner .lead { font-size: 14px; color: #f2f6ff; }
+.planner .ends { font-size: 13px; }
+.planner .live .range { margin-top: 4px; }
+.planner .hero .btn { margin-top: 12px; min-height: 50px; font-size: 17px; }
+.specific { background: white; border-bottom: 1px solid var(--line); }
+.specific summary { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; min-height: 49px; font-weight: 700; font-size: 15px; cursor: pointer; }
+.specific summary::-webkit-details-marker { display: none; }
+.specific[open] summary .icon { transform: rotate(180deg); }
+.home .specific .form { margin: 0; padding-top: 0; border-radius: 0; box-shadow: none; }
+.board { padding: 14px 18px 19px; background: #fff; min-width: 0; }
+.board[aria-busy=true] { opacity: .6; }
+.shortcuts { display: flex; gap: 6px; flex-wrap: wrap; }
+.shortcuts button { flex: 1 0 auto; border-radius: 10px; padding: 0 7px; min-height: 44px; background: var(--soft); color: var(--deep); font-size: 14px; font-weight: 600; text-align: center; letter-spacing: -.035em; }
+.shortcuts b { margin-left: 5px; font-weight: 800; }
+.uncap, .board-more, .board-head button { display: flex; align-items: center; min-height: 44px; gap: 4px; font-weight: 700; color: var(--deep); font-size: 14px; }
+.uncap { margin: 6px 0 0 auto; font-size: 13px; color: var(--sub); font-weight: 500; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 6px 0 2px; }
+.board-head h2 { font-size: 20px; }
+.board-head button[aria-pressed=true] path { fill: currentColor; }
+.city-switch { display: flex; align-items: center; gap: 17px; border-bottom: 1px solid var(--line); }
+.city-switch button { font-size: 16px; color: var(--sub); font-weight: 700; min-height: 46px; border-bottom: 3px solid transparent; }
+.city-switch button[aria-pressed=true] { color: var(--deep); border-color: var(--blue); }
+.city-switch button:disabled { color: var(--faint); }
+.city-switch select, .city-switch > span { color: var(--ink); margin-left: auto; padding: 0 1px; border: 0; background: transparent; font-size: 14px; font-weight: 700; }
+.city-switch select { cursor: pointer; min-height: 44px; }
+.inventory, .estimate { font-size: 13px; margin-top: 11px; color: var(--sub); }
+.routes button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'icon trip money' 'icon time money'; align-items: center; gap: 3px 10px; width: 100%; min-height: 86px; padding: 10px 0; color: var(--sub); font-size: 13px; letter-spacing: -.015em; }
+.routes li { border-bottom: 1px solid var(--line); }
+.routes .sticker { grid-area: icon; width: 44px; height: 44px; }
+.routes .itinerary { grid-area: trip; align-self: end; }
+.routes .time { grid-area: time; align-self: start; }
+.routes .fare { grid-area: money; text-align: right; font-variant-numeric: tabular-nums; }
+.routes b { display: block; font-size: 18px; line-height: 1.35; letter-spacing: -.03em; color: var(--ink); font-weight: 800; margin-bottom: 3px; }
+.routes .icon { display: none; }
+.board-more { justify-content: center; font-size: 15px; padding-top: 6px; width: 100%; }
+.estimate { line-height: 1.6; }
+.inventory + .estimate { margin-top: 3px; }
+.other-dates:not(:empty) { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.other-dates .lead { font-weight: 700; }
+.other-dates .loosen button { font-size: 14px; padding-block: 8px; }
+.ticket .cost.tentative b { font-size: 19px; font-weight: 600; }
+.ticket h1, .ticket .cost { padding-right: 68px; }
+.alert-cost, .night-delta { margin: 8px 18px 12px; padding: 12px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.alert-cost { background: #fff4de; color: #864310; }
+.night-delta { background: var(--soft); color: var(--deep); }
+.versus-table thead th { position: sticky; top: var(--top); z-index: 1; background: #fff; box-shadow: inset 0 -1px var(--line); }
+.versus-table thead strong { display: block; font-size: 15px; margin: 4px 0; line-height: 1.25; }
+.versus-table tfoot p { font-size: 13px; margin-bottom: 8px; color: var(--sub); }
+.versus-table .off, .versus-table .off.best { color: var(--sub); }
+.versus-table .main .best { white-space: pre-line; }
+@media (max-width: 389px) {
+  .planner .hero, .board { padding-inline: 13px; }
+  .planner .asks { gap: 4px; }
+  .planner .asks > * { font-size: 13px; padding-left: 7px; }
+  .shortcuts { gap: 4px; }
+  .shortcuts button { font-size: 13px; padding-inline: 5px; }
+  .routes button { column-gap: 7px; }
+  .routes b { font-size: 16px; }
+  .kinds button { font-size: 14px; padding-inline: 9px; }
+}
+@media (min-width: 840px) {
+  .home { max-width: 1220px; padding: 22px 20px 40px; }
+  :root:has(.home) .appbar { background: #fff; color: var(--blue); border-bottom: 1px solid var(--line); }
+  :root:has(.home) .appbar > div { max-width: 1220px; height: 58px; }
+  :root:has(.home) .appbar b { font-size: 21px; font-weight: 800; letter-spacing: -.04em; }
+  :root:has(.home) .appbar :focus-visible { outline-color: var(--blue); }
+  .home-start { display: grid; grid-template-columns: minmax(350px, 34%) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .planner, .board, .home > .part { overflow: clip; border-radius: 20px; box-shadow: 0 2px 9px #19295208; }
+  .planner .hero { padding: 22px 20px; }
+  .planner h1 { margin-top: 22px; }
+  .planner .live .range { margin-top: 14px; }
+  .planner .hero .btn { margin-top: 18px; }
+  .specific summary { padding-inline: 20px; font-size: 16px; min-height: 54px; }
+  .specific .checks label { min-height: 38px; font-size: 14px; }
+  .specific .checks { gap: 0 14px; }
+  .specific .route b { font-size: 20px; }
+  .specific .cells b { font-size: 15px; }
+  .board { padding: 24px; }
+  .board-head h2 { font-size: 24px; }
+  .board-head button, .city-switch select { font-size: 16px; }
+  .city-switch button { font-size: 17px; }
+  .board .shortcuts button { font-size: 15px; }
+  .board .routes button { min-height: 100px; grid-template-columns: 54px minmax(0,1fr) auto 18px; grid-template-areas: 'icon trip money arrow' 'icon time money arrow'; gap: 3px 14px; font-size: 14px; }
+  .board .routes .icon { display: block; grid-area: arrow; }
+  .board .routes .sticker { width: 54px; height: 54px; }
+  .board .routes b { font-size: 21px; }
+  .home > .part { margin-top: 20px; }
+  .home > .part .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; padding-inline: 22px; }
+  .home > .part .rows li { margin: 0; border-top: 1px solid var(--line); }
+  .home > .part .rows li > .row { padding-inline: 0; margin: 0; width: 100%; }
+  .home .cities { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1050px) {
+  .board { padding: 28px 32px; }
+  .board .routes button { grid-template-columns: 56px 1fr 1.15fr auto 18px; grid-template-areas: 'icon trip time money arrow'; gap: 16px; font-size: 15px; }
+  .board .routes .itinerary, .board .routes .time { align-self: center; }
+  .routes .time { max-width: 175px; }
+}
+@media (hover: hover) {
+  .routes button:hover b, .specific summary:hover { color: var(--blue); }
+  .shortcuts button:hover { background: #dbe1ff; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }
 }

@@ -5,6 +5,7 @@ import { short } from '../shared/dates.ts';
 import { tradeoffs } from '../shared/search.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { checked, dawnNote, days, keyFacts, md, pickDay, UNSURE, UNTIMED, won } from './format.ts';
+import { priceNote } from './quotes.ts';
 import { change } from './kept.ts';
 import { Icon, Sticker } from './Sticker.tsx';
 import { MAX_COMPARE } from './view.ts';
@@ -43,8 +44,9 @@ export function facts(h: Hit, from: string) {
 
 /** 값 다음으로 눈에 띄는 한 줄. 여럿의 합계, 연차, 돌아오는 시각이고, 정해지지 않았거나 모르는 것은 색을 달리해요. */
 function Key({ h, people, total }: { h: Hit; people: number; total?: boolean }) {
-  const list = keyFacts(h, people, false, total);
-  return list.length ? <span className="key">{list.map((t, i) => <span key={t}>{i > 0 && ' · '}{t === UNSURE || t === UNTIMED ? <em>{dots([t])}</em> : dots([t])}</span>)}</span> : null;
+  const list = keyFacts(h, people, false, total), note = priceNote(h);
+  if (note) list.push(note);
+  return list.length ? <span className="key">{list.map((t, i) => <span key={t}>{i > 0 && ' · '}{t === UNSURE || t === UNTIMED || t === '가격 확인 필요' ? <em>{dots([t])}</em> : dots([t])}</span>)}</span> : null;
 }
 
 /** 도시 한 줄. 대표 표의 날짜와 값이에요. from은 그 표가 도시에서 가장 싼 표일 때, best는 그 도시가 목록에서 가장 쌀 때예요. */
@@ -88,7 +90,7 @@ export function DealRow({ h, open, from, people, exact, best, mixed, was, on }: 
           <b>{mixed ? cityOf(h.to) : days(h, exact)}</b>
           {mixed && <span className="dawn">{days(h, exact)}</span>}
           <Key h={h} people={people} total={total} />
-          <span>{facts(h, from)}{mixed && !src.bulk && ' · 일반 항공권'}</span>
+          <span>{facts(h, from)}{src.bulk ? ' · 땡처리' : ' · 일반 항공권'}</span>
           {(dawn || fly) && <span className={dawn ? 'dawn' : ''}>{dawn || fly}</span>}
           {was && <span className={h.price < was ? 'good' : ''}>{change(was, h.price)}</span>}
           <span className="seen">{dots([src.name, checked(h.collectedAt)])}</span>
@@ -103,14 +105,15 @@ export function DealRow({ h, open, from, people, exact, best, mixed, was, on }: 
 
 /** 첫 화면의 표 한 줄. 도시 스티커를 앞세우고, 표를 열기 전에 볼 것만 적어요. */
 export function StickerRow({ h, today, from, people, open }: { h: Hit; today: string; from: string; people: number; open: () => void }) {
+  const { total } = useContext(Tools);
   const src = SOURCES[h.source], about = dots([...h.airline.split(', '), leaves(h, from), h.direct && '직항', !src.bulk && '일반 항공권', few(h)], ', ');
   // 귀국일 확인은 거의 모든 표에 해당해서 상세에서 알리고, 짧은 일정은 날짜로, 출발 미확정은 윗줄로 이미 보여요.
   const mind = dots(tradeoffs(h, today).filter((t) => !['귀국일 확인 필요', '짧은 일정', UNSURE].includes(t)).slice(0, 3), ', ');
   return (
     <button className="row" onClick={open}>
       <Sticker city={cityOf(h.to)} size={56} />
-      <span className="what"><b>{cityOf(h.to)}</b><Key h={h} people={people} /><span>{days(h)}</span><span>{about}{mind && ', '}<em>{mind}</em></span></span>
-      <span className="how"><Price n={h.price} from={h.priceIsFrom} /><span>{src.name}</span></span>
+      <span className="what"><b>{cityOf(h.to)}</b><Key h={h} people={people} total={total} /><span>{days(h)}</span><span>{about}{mind && ', '}<em>{mind}</em></span></span>
+      <span className="how"><Price n={total ? h.price * people : h.price} from={h.priceIsFrom} /><span>{src.name}</span></span>
     </button>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { Hit, Query } from '../shared/types.ts';
 import { AIRPORT_AT } from '../shared/airports.ts';
 import { cityOf } from '../shared/places.ts';
@@ -28,8 +28,8 @@ export function useRooms(h: Hit, q: Query, today: string) {
 }
 type Rooms = ReturnType<typeof useRooms>;
 
-interface Props { h: Hit; q: Query; stay: Rooms; askPeople: () => void; /** 이 인원이 이 표로 함께 못 가는 까닭과, 갈 수 있는 표로 가는 단추 */ cant: ReactNode; /** 다시 찾으니 안 보이는 표. 살 수 없을지 모르는 값과는 합치지 않아요. */ lost?: boolean }
-export function StaySection({ h, q, stay, askPeople, cant, lost }: Props) {
+interface Props { h: Hit; q: Query; stay: Rooms; askPeople: () => void; /** 다시 찾으니 안 보이는 표. 살 수 없을지 모르는 값과는 합치지 않아요. */ lost?: boolean }
+export function StaySection({ h, q, stay, askPeople, lost }: Props) {
   const { now, state, retry, people, part, at, picks } = stay, city = cityOf(h.to), box = useRef<HTMLElement>(null), [seen, see] = useState(false);
   useEffect(askKey, []);
   const more = lastNight(h, q, stay.ask, picks), [all, setAll] = useState(''), long = more?.sizes.map((s) => s.path) ?? [], on = long.length > 0 && all === String(long);
@@ -52,7 +52,6 @@ export function StaySection({ h, q, stay, askPeople, cant, lost }: Props) {
         <button onClick={askPeople}><span className="hide">묵을 사람 바꾸기, 지금 </span>{passengerLabel(q)}<Icon name="down" size={18} /></button>
       </div>
       <p className="hint">{[!now.unsure && `${short(now.in)} ~ ${short(now.out)}, ${now.nights}박.`, roomNote(people), stayWhy(now)].filter(Boolean).join(' ')}</p>
-      {cant && <p className="ask">{cant}</p>}
       {state === 'asking' ? <div role="status"><p className="hide">숙소를 찾고 있어요</p><div className="ghost stay" /><div className="ghost stay" /><div className="ghost stay" /></div>
         : state === 'failed' ? <p className="ask" role="alert">{PREVIEW ? '미리보기에는 도시마다 싼 표 몇 개에 혼자 묵을 숙소만 담았어요. 실제 사이트에서는 이 표에도 나와요.' : <>숙소 가격을 받지 못했어요. <button className="link" onClick={retry}>다시 찾기</button></>}</p>
         : state === 'none' ? <p className="ask">{h.confirmed === false ? '출발이 아직 확정되지 않은 표라 무료취소 되는 방만 찾았는데, 이 날짜에는 없어요.' : `이 날짜에 ${people > 2 ? `${people}명이 묵을 만한` : '추천할 만한'} 숙소를 찾지 못했어요.`}</p>

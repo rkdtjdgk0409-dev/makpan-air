@@ -99,7 +99,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
   const [said, setSaid] = useState<string>(), [told, tell] = useState(false), [aside, setAside] = useState<'untimed' | 'bag'>();
   const city = cityIn(q.to), cap = filter.maxPrice || Infinity, budget = `${filter.maxPrice / 10000}만원`, people = q.adult + q.child;
   const { all, near, count, kind, rows, beyond, cities, far, lead } = useMemo(() => listOf(view, data?.hits), [view, data]);
-  const mine = (h: Hit) => isBulk(h) === (kind === 'bulk'), here = useMemo(() => new Set(near.map((h) => cityOf(h.to))), [near]), found = cities ? here.size : near.length, unit = cities ? '곳' : '개';
+  const mine = (h: Hit) => kind === 'all' || isBulk(h) === (kind === 'bulk'), here = useMemo(() => new Set(near.map((h) => cityOf(h.to))), [near]), found = cities ? here.size : near.length, unit = cities ? '곳' : '개';
   const daily = useMemo(() => (city ? applyFilter(data?.hits ?? [], { ...filter, day: '', maxPrice: 0 }).filter(mine) : []), [data, filter, city, kind]);
 
   // 순위에 넣지 못한 표. 비행 시각을 몰라서 연차를 셀 수 없거나, 부치는 짐 값을 몰라서 더 낼 돈을 알 수 없어요.
@@ -121,7 +121,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
   const off = (c: Condition) => change({ ...(c.q ? { q: { ...q, ...c.q } } : { filter: { ...filter, ...c.f } }), shown: FIRST, moved: undefined }, true);
   const loosen = (r: Relaxed) => change({ ...newResults(r.q, r.filter.maxPrice), filter: r.filter, tab: undefined, over: undefined, moved: undefined }, true);
   const share = async () => {
-    const url = toUrl({ ...newResults(q), filter });
+    const url = toUrl(view);
     setSaid(await send(`${fromLabel(q.from)}에서 ${toLabel(q.to)}, ${dateLabel(q)}, ${passengerLabel(q)}${filter.maxPrice ? `, 1인 ${budget} 이하` : ''} 항공권`, url, new URL(url, import.meta.env.MODE === 'web' ? location.href : __SITE__).href) || undefined);
   };
 
@@ -131,9 +131,10 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
     if (data) track('search', { budget: filter.maxPrice, from: q.from, to: q.to, people, leave: q.leave, by: q.by, days: `${q.start}~${q.end}`, special: count.bulk, normal: count.normal, all: all.length, zero: !near.length }, 'impression');
   }, [key, !!data]);
 
-  const low = Math.min(...rows.map((h) => h.price)), cheapest = Math.min(...all.map((h) => h.price)), word = kind === 'bulk' ? '땡처리' : '일반 항공권';
-  const row = (h: Hit) => <li key={h.id}><DealRow h={h} from={q.from} people={people} exact={exact} best={h.price === low} mixed={!city} on={wide && lead?.id === h.id} open={() => show(h, data!.regular)} /></li>;
-  const cityList = (l: CityDeal[], out?: boolean) => <ul className="rows">{l.map((c) => <li key={c.city}><CityRow c={c} people={people} from={sort === 'price'} best={!out && c.price === low} open={() => drill(c.city, { tab: kind === 'normal' ? 'normal' : undefined, over: out })} /></li>)}</ul>;
+  const limit = people > 1 ? '1인 ' + budget : budget;
+  const low = Math.min(...rows.map((h) => h.price)), cheapest = Math.min(...all.map((h) => h.price)), word = kind === 'all' ? '항공권' : kind === 'bulk' ? '땡처리' : '일반 항공권';
+  const row = (h: Hit) => <li key={h.id}><DealRow h={h} from={q.from} people={people} exact={exact} best={h.price === cheapest} mixed={!city} on={wide && lead?.id === h.id} open={() => show(h, data!.regular)} /></li>;
+  const cityList = (l: CityDeal[], out?: boolean) => <ul className="rows">{l.map((c) => <li key={c.city}><CityRow c={c} people={people} from={sort === 'price'} best={!out && c.price === cheapest} open={() => drill(c.city, { tab: view.tab, over: out })} /></li>)}</ul>;
   const plans = (cities ? cities.map((c) => c.low) : rows).filter(planned).slice(0, 3);
   const save = <button className={near.length ? 'chip' : 'btn sub wide'} aria-pressed={kept} onClick={() => { tell(!kept); keep(); }}><Icon name="save" size={18} />{kept ? '저장한 조건' : near.length ? '조건 저장' : '이 조건 저장하기'}</button>;
   const keeping = told && kept && <p className="saying" role="status">저장했어요. 다음에 열면 새로 나온 표와 값이 내린 표, 사라진 표를 알려 드려요.</p>;
@@ -161,7 +162,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
         <div aria-hidden="true"><div className="head"><div className="ghost line" /></div><div className="rows">{Array.from({ length: 5 }, (_, i) => <div className="row" key={i}><div className="ghost line" /></div>)}</div></div>
       ) : <>
         <div className="head">
-          <h2>{!found ? all.length ? `${budget} 안에는 표가 없어요` : `이 조건에는 ${city ? `${city} ` : ''}표가 없어요` : `${cap < Infinity ? `${budget} 안에 ` : ''}${cities ? `${found}곳` : `${found.toLocaleString('ko-KR')}개`}`}</h2>
+          <h2>{!found ? all.length ? `${limit} 안에는 표가 없어요` : `이 조건에는 ${city ? `${city} ` : ''}표가 없어요` : `${cap < Infinity ? `${limit} 안에 ` : ''}${cities ? `${found}곳` : `${found.toLocaleString('ko-KR')}개`}`}</h2>
           {!city && found > 0 && <button className="link" onClick={() => change({ grouped: !cities, shown: FIRST, ...(!cities && (sort === 'leave' || sort === 'new') && { sort: 'price' as Sort }) }, true)}>{cities ? '표로 펼쳐 보기' : '도시별로 보기'}</button>}
           {!found && all.length > 0 && <p>지금 가장 싼 표는 1인 {won(cheapest)}이에요.</p>}
           {found > 0 && <p className={people > 1 ? 'fees' : undefined}>{total && people > 1 ? `${people}명 ${trip} 합계` : `1인 ${trip}`} · {FEES}</p>}
@@ -169,9 +170,13 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
           {old && <p>{old}</p>}
         </div>
         {near.length > 0 && <div className="kinds" role="group" aria-label="표 종류">
-          {!q.bulkOnly && !q.cheaperOnly && ([['bulk', '땡처리'], ['normal', '일반']] as const).map(([k, name]) => <button key={k} aria-pressed={kind === k} disabled={!count[k]} onClick={() => change({ tab: k === 'normal' ? k : undefined, shown: FIRST, over: undefined })}>{name} {count[k].toLocaleString('ko-KR')}{unit}</button>)}
+          {!q.bulkOnly && !q.cheaperOnly && !!count.bulk && !!count.normal && <button aria-pressed={kind === 'all'} onClick={() => change({ tab: undefined, shown: FIRST, over: undefined, peek: undefined })}>전체 {found.toLocaleString('ko-KR')}{unit}</button>}
+          {!q.bulkOnly && !q.cheaperOnly && ([['bulk', '땡처리'], ['normal', '일반']] as const).map(([k, name]) => <button key={k} aria-pressed={kind === k} disabled={!count[k]} onClick={() => change({ tab: k, shown: FIRST, over: undefined, peek: undefined })}>{name} {count[k].toLocaleString('ko-KR')}{unit}</button>)}
           {plans.length > 1 && !chosen.length && <button className="link" onClick={() => compare(plans)}>숙소 합쳐 비교<Icon name="next" size={16} /></button>}
         </div>}
+        {near.length > 0 && low > cheapest && <p className="saying">
+          {kind === 'bulk' ? '일반 항공권이' : '땡처리가'} 더 저렴해요. <button className="link" onClick={() => change({ tab: undefined, sort: 'price', shown: FIRST, over: undefined, peek: undefined })}>전체 1인 최저 {won(cheapest)} 보기</button>
+        </p>}
         {near.length > 0 && !count.bulk && !q.bulkOnly && <p className="saying">지금 조건에 맞는 땡처리는 없어서 일반 항공권을 보여 드려요.</p>}
         {!found && <div className="empty">{save}{keeping}<Loosen q={q} filter={filter} today={today} go={loosen} />{city && !all.length && <OtherSites city={city} q={q} today={today} />}</div>}
 
@@ -188,7 +193,7 @@ export function Results({ view, today, wide, change, edit, openFilter, drill, sh
           {more > 0 && <button className="soft" onClick={() => change({ q: wider, filter: { ...filter, day: '' }, moved: undefined, shown: FIRST }, true)}>기간을 60일로 넓히면 {more.toLocaleString('ko-KR')}{unit} 더 있어요<Icon name="next" size={18} /></button>}
         </div>}
         {(cities ? far : beyond).length > 0 && <>
-          <Fold open={!!over} set={() => change({ over: !over })}>{budget}이 넘는 {cities ? `곳 ${far.length}곳` : `${word} ${beyond.length.toLocaleString('ko-KR')}개`}</Fold>
+          <Fold open={!!over} set={() => change({ over: !over })}>{limit}이 넘는 {cities ? `곳 ${far.length}곳` : `${word} ${beyond.length.toLocaleString('ko-KR')}개`}</Fold>
           {over && (cities ? cityList(far, true) : <ul className="rows">{beyond.slice(0, PAGE).map(row)}</ul>)}
         </>}
         {([['bag', unbagged, '부치는 짐 값을 알 수 없는 표', '짐 값을 더 내면 순위가 바뀔 수 있어서 따로 모았어요. 판매처에서 짐 값을 확인하세요.'], ['untimed', untimed, '시간 미확인으로 제외한 표', `비행 시각을 몰라서 ${q.leave !== undefined ? '연차를 셀' : '돌아오는 시각을 맞출'} 수 없는 표예요. 판매처에서 시각을 확인하세요.`]] as const).map(([k, l, name, why]) => l.length > 0 && (

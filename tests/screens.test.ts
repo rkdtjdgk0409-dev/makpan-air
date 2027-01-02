@@ -162,7 +162,7 @@ test('항공과 숙소를 합친 값은 숙소 값을 아는 표에만 적고, �
   const at = (l: Cost[], cap?: number) => { const rows = compareRows([a, b, c], q({ adult: 2 }), today, { costs: l, cap }); return (name: string) => rows.find((r) => r.name === name); };
   const row = at(costs, 800000);
   assert.deepEqual(row('항공·숙소 2명 합계'), { name: '항공·숙소 2명 합계', cells: ['791,300원', '숙소 요금 확인 중', '떠날 날을 골라야 나와요'], best: [false, false, false] });
-  assert.deepEqual(row('항공 2명'), { name: '항공 2명', cells: ['607,000원\n방금 확인', '493,800원\n예약 전 확인', '400,000원\n예약 전 확인'], best: [false, false, true] });
+  assert.deepEqual(row('항공 2명'), { name: '항공 2명', cells: ['607,000원\n인원 확인가', '493,800원\n예약 전 확인', '400,000원\n예약 전 확인'], best: [false, false, true] });
   assert.deepEqual([row('숙소')?.cells, row('총예산 80만원까지')?.cells], [['184,300원\n객실 1개, 2박', '숙소 요금 확인 중', '떠날 날을 골라야 나와요'], ['8,700원 남아요', '아직 몰라요', '아직 몰라요']]);
   // 둘 다 알면 합계가 싼 쪽에 표시하고, 예산을 넘으면 얼마나 넘는지 적어요. 숙소가 없거나 못 받았을 때도 지어내지 않아요.
   const both = at([{ stay: 184300, nights: 2, rooms: '객실 1개' }, { stay: 400000, nights: 3, rooms: '2인실 2개' }, { stay: 'failed', nights: 1 }], 800000);
@@ -173,8 +173,8 @@ test('항공과 숙소를 합친 값은 숙소 값을 아는 표에만 적고, �
   // 그 인원으로 다시 찾았더니 안 보이는 표는 가장 싸다고 하지 않아요.
   const lost = at([{ stay: 184300, nights: 2, rooms: '객실 1개' }, { stay: 100000, nights: 3, rooms: '객실 1개', missing: true }, { missing: true }], 800000);
   assert.deepEqual([lost('항공·숙소 2명 합계'), lost('항공 2명'), lost('총예산 80만원까지')?.cells], [
-    { name: '항공·숙소 2명 합계', cells: ['745,300원', '다시 찾으니 안 보여요', '다시 찾으니 안 보여요'], best: [false, false, false] },
-    { name: '항공 2명', cells: ['561,000원\n예약 전 확인', '493,800원\n다시 찾으니 안 보여요', '400,000원\n다시 찾으니 안 보여요'], best: [false, false, false] }, ['54,700원 남아요', '아직 몰라요', '아직 몰라요']]);
+    { name: '항공·숙소 2명 합계', cells: ['745,300원', '가격 확인 필요', '가격 확인 필요'], best: [false, false, false] },
+    { name: '항공 2명', cells: ['561,000원\n예약 전 확인', '493,800원\n가격 확인 필요', '400,000원\n가격 확인 필요'], best: [false, false, false] }, ['54,700원 남아요', '아직 몰라요', '아직 몰라요']]);
 });
 test('부치는 짐은 아는 곳의 표에만 들어 있는지 적고, 짐이 꼭 필요하면 그 표끼리만 가장 싼 값을 견준다', () => {
   const day = { departFrom: '2027-01-08', departTo: '2027-01-08' }, no = ['부치는 짐은 값에 들어 있지 않아요'];
@@ -209,7 +209,7 @@ test('총예산은 사람 수에 맞춰 고르고, 링크에 담긴 금액은 �
 test('동행에게 보내는 글에는 표마다 날짜와 모두의 값을, 답장에는 고른 표와 내 조건을 적는다', () => {
   const day = { departFrom: '2027-01-07', departTo: '2027-01-07' }, [a, b] = byId([deal({ id: 'a', to: 'TPE', price: 280500, ...day }), deal({ id: 'b', price: 246900, ...day })], ['a', 'b'], today);
   assert.equal(askText([a, b], [{ stay: 184300, nights: 2 }, { stay: 'asking' }], 2), '어느 일정이 좋으세요?\n타이베이 1.7(목) → 1.10(일), 항공과 숙소 2명 745,300원\n오사카 1.7(목) → 1.10(일), 항공 2명 493,800원');
-  assert.equal(askText([a], [{ flight: 300000, missing: true, stay: 184300 }], 1), '어느 일정이 좋으세요?\n타이베이 1.7(목) → 1.10(일), 항공 300,000원');
+  assert.equal(askText([a], [{ flight: 300000, missing: true, stay: 184300 }], 1), '어느 일정이 좋으세요?\n타이베이 1.7(목) → 1.10(일), 가격 확인 필요');
   assert.deepEqual([replyText(a, {}), replyText(a, { leave: 1, by: '21:00' })], ['타이베이 1.7(목) → 1.10(일) 일정이 좋아요', '타이베이 1.7(목) → 1.10(일) 일정이 좋아요\n제 조건: 연차 1일까지, 밤 9시까지 도착']);
 });
 test('현지에 머무는 시간은 내린 때부터 떠날 때까지 세고, 시각을 모르거나 날을 고르는 표는 비운다', () => {

@@ -79,17 +79,19 @@ interface Props {
 }
 
 export function Detail({ view: { hit: listed, q, cap, regular }, today, show, open, kept, keep, askPeople, beside }: Props) {
-  const src = SOURCES[listed.source], city = cityOf(listed.to), { saved } = useContext(Tools);
+  const src = SOURCES[listed.source], city = cityOf(listed.to), { saved, total } = useContext(Tools);
   const now = useCheck(listed.id, src.bulk), { list: [party], ask, retry } = useRecheck([listed], q);
   // 다시 확인한 값이 있으면 화면의 값과 좌석, 판매처 링크를 그 값으로 바꿔요.
   const hit = party.hit ?? (typeof now === 'object' && now.state === 'ok' ? { ...listed, price: now.price, seats: now.seats, collectedAt: now.collectedAt } : listed);
-  const state = now === 'asking' ? now : now?.state, lost = party.state === 'missing' || state === 'gone';
+  const state = now === 'asking' ? now : now?.state, lost = ['missing', 'failed', 'expired'].includes(party.state) || state === 'gone';
   const people = q.adult + q.child, stay = useRooms(hit, q, today), stays = useRef<HTMLDivElement>(null);
-  const seller = party.hit ? { url: party.hit.url, again: false } : sellerLink(hit, q);
+  const seller = party.hit && !lost ? { url: party.hit.url, again: false } : sellerLink(hit, q);
   // 목록에서 첫 표를 저절로 펼친 것은 손님이 본 것이 아니라서 세지 않아요.
   useEffect(() => { if (!beside) trackOnce(`deal ${listed.id}`, 'open_deal', { source: listed.source, special: isBulk(listed), in_budget: !cap || listed.price <= cap, people }); }, []);
   const list = newResults({ ...q, trip: hit.trip, from: q.from || hit.from, to: `city:${city}` }, cap), why = cantSeat(hit, people);
-  const cant = why && <>{why} <button className="link" onClick={() => open(list)}>{people}명이 탈 표 찾기</button></>;
+  const combined = !why && !lost && total && people > 1;
+  const priceLabel = combined ? `${people}명 합계` : (party.hit && q.child + q.infant ? '1인 평균' : '1인');
+  const availability = why && (hit.seats !== undefined && hit.seats < people ? '좌석 부족' : '최소 인원 미달');
 
   // 판매처로 나갔다가 이 화면으로 돌아왔는지
   const left = useRef(false), [back, setBack] = useState(false);
@@ -110,7 +112,7 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
     .sort((a, b) => Math.abs(diffDays(a.depart, hit.depart)) - Math.abs(diffDays(b.depart, hit.depart))).slice(0, 2);
   const refs = [...(usual ? [{ ...usual, seller: SOURCES[usual.source ?? 'myrealtrip'].name }] : []), ...seen], top = Math.max(hit.price, ...refs.map((r) => r.price));
   const links = compareLinks({ ...hit, ret }, q);
-  const facts = compareRows([hit], q, today).filter((r) => ['쓰는 연차', '현지 체류', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경'].includes(r.name));
+  const facts = compareRows([hit], q, today, { costs: [{ bag: party.bag, missing: lost }] }).filter((r) => ['쓰는 연차', '현지 체류', '출발 확정', '남은 좌석', '부치는 짐', '환불과 변경'].includes(r.name));
   const mind = [...tradeoffs(hit, today).filter((t) => !['귀국일 확인 필요', '출발 미확정', '짧은 일정', '밤 출발', '새벽 출발'].includes(t)), ...(hit.notes ?? [])];
   const Root = beside ? 'div' : 'main';
   return (
@@ -118,14 +120,18 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
       <header className="ticket">
         <h1>{cityOf(hit.from)} <Icon name="to" /><span className="hide">에서</span> {city}</h1>
         <Sticker city={city} size={72} now />
-        <p className="cost"><b className={(saving(hit) ?? 0) > 0 ? 'tag' : ''}>{won(hit.price)}{hit.priceIsFrom && <small>~</small>}</b> 1인 {party.hit && q.child + q.infant > 0 && '평균 '}{hit.trip === 'round' ? '왕복' : '편도'}</p>
-        <p className="key">{dots(keyFacts(hit, people, true))}</p>
-        <p className="state-line">{dots([hit.confirmed && '출발 확정', hit.seats !== undefined && `${hit.seats}석 남음`, `${src.name} ${checked(hit.collectedAt)}`])}</p>
+        <p className={lost || why ? 'cost tentative' : 'cost'}>
+          {lost && '이전 조회가 '}<b className={!lost && !why && (saving(hit) ?? 0) > 0 ? 'tag' : ''}>
+            {won(hit.price * (combined ? people : 1))}{hit.priceIsFrom && <small>~</small>}
+          </b> {priceLabel} {hit.trip === 'round' ? '왕복' : '편도'}
+        </p>
+        <p className="key">{dots(keyFacts(hit, why || lost ? 1 : people, true, combined))}</p>
+        <p className="state-line">{dots([hit.confirmed && '출발 확정', !lost && hit.seats !== undefined && `${hit.seats}석 남음`, lost && '현재 가격·좌석 미확인', `${src.name} ${checked(hit.collectedAt)}`])}</p>
         {/* 숙소를 기다릴 때도 한 줄을 차지해서, 값이 온 뒤에 아래 단추가 밀리지 않아요. */}
-        {stay.now && !stay.now.unsure && !lost && <p className="state-line">{stay.state === 'ok'
+        {stay.now && !stay.now.unsure && !lost && !why && <p className="state-line">{stay.state === 'ok'
           ? <a href="#stays" onClick={(e) => { e.preventDefault(); stays.current?.scrollIntoView(); }}>숙소까지 더하면 {people}{people > 1 ? '명' : '인'} {won(hit.price * people + stay.picks[0].total)}부터</a>
           : <span>{stay.state === 'asking' ? '숙소까지 더한 값을 찾고 있어요' : stay.state === 'failed' ? (PREVIEW ? '이 표의 숙소는 미리보기에 담지 않았어요' : '숙소 가격은 받지 못했어요') : '이 날짜에 맞는 숙소는 찾지 못했어요'}</span>}</p>}
-        <div className="acts" aria-live="polite"><SaveButton h={listed} label /><CompareButton h={listed} label /><button onClick={share}><Icon name="send" />{said ?? '보내기'}</button></div>
+        <div className="acts" aria-live="polite"><SaveButton h={listed} label /><CompareButton h={listed} label />{!why && !lost && <button onClick={share}><Icon name="send" />{said ?? '보내기'}</button>}</div>
       </header>
 
       {state && state !== 'unknown' && (
@@ -136,8 +142,8 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
             : `방금 확인하니 ${won(listed.price)}에서 ${won(hit.price)}으로 바뀌었어요`}
         </p>
       )}
-      <RecheckStrip h={listed} q={q} r={party} cap={cap} ask={ask} retry={retry} others={() => open(list)} />
-      {cant && <p className="asked news" role="status">{cant}</p>}
+      {!why && <RecheckStrip h={listed} q={q} r={party} cap={cap} ask={ask} retry={retry} others={() => open(list)} />}
+      {why && <p className="asked news" role="status">{why}</p>}
       {back && <Back seller={src.name} stay={stay.picks.length > 0} close={() => setBack(false)} list={list} id={hit.id} show={show} open={open} kept={kept} keep={keep} />}
       {saved.some((s) => s.id === hit.id) && !kept(list) && (
         <p className="asked news">{city} 조건도 저장해 두면 다음에 열 때 새로 나온 표와 내린 표를 알려 드려요. <button className="link" onClick={() => keep(list)}>조건 저장</button></p>
@@ -159,11 +165,11 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
         {mind.length > 0 && <ul className="mindful">{mind.map((m) => <li key={m}>{m}</li>)}</ul>}
       </section>
 
-      <div ref={stays}><StaySection h={hit} q={q} stay={stay} askPeople={askPeople} cant={cant} lost={lost} /></div>
+      <div ref={stays}><StaySection h={hit} q={q} stay={stay} askPeople={askPeople} lost={lost || !!why} /></div>
 
       <section>
         <h2>가격 비교</h2>
-        {refs.length > 0 && <>
+        {refs.length > 0 && !lost && !why && <>
           <ul className="bars">
             <li><span>이 표</span><b>{won(hit.price)}{hit.priceIsFrom && '~'}</b><i className="deal-bar" style={{ width: `${(hit.price / top) * 100}%` }} /></li>
             {refs.map((r) => (
@@ -180,9 +186,14 @@ export function Detail({ view: { hit: listed, q, cap, regular }, today, show, op
       </section>
 
       <div className="bar">
-        <p><b>{src.name}</b> {guide(hit)}{seller.again && <>. <strong>{again(q)}</strong></>}</p>
-        <div><span>{passengerLabel(q)}{lost && ', 전에 본 값'}</span><b>{won(hit.price * people)}{hit.priceIsFrom && '~'}</b><span className="hide">{FEES}</span></div>
-        <a className="btn" href={seller.url} target="_blank" rel="noreferrer" onClick={(e) => { left.current = true; track('open_seller', { seller: hit.source, special: !!src.bulk, in_budget: !cap || hit.price <= cap }); openOutside(e); }}>{src.name}에서 보기</a>
+        {why ? <>
+          <div><span>{passengerLabel(q)}</span><b>{availability}</b></div>
+          <button className="btn" onClick={() => open(list)}>{people}명이 탈 표 찾기</button>
+        </> : <>
+          <p><b>{src.name}</b> {lost ? '현재 항공편과 가격을 판매처에서 확인해 주세요' : guide(hit)}{seller.again && <>. <strong>{again(q)}</strong></>}</p>
+          <div><span>{passengerLabel(q)}{lost && ', 이전 조회가'}</span><b>{won(hit.price * people)}{hit.priceIsFrom && '~'}</b><span className="hide">{FEES}</span></div>
+          <a className="btn" href={seller.url} target="_blank" rel="noreferrer" onClick={(e) => { left.current = true; track('open_seller', { seller: hit.source, special: !!src.bulk, in_budget: !cap || hit.price <= cap }); openOutside(e); }}>{lost ? `판매처에서 ${people}명 조건 확인` : `${src.name}에서 보기`}</a>
+        </>}
       </div>
     </Root>
   );
