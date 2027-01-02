@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { cheapest, lowest, terms, tripOf, valid, warning, type Plan, type Need } from '../shared/sim.ts';
+import { caveat, cheapest, lowest, terms, tripOf, valid, type Plan, type Need } from '../shared/sim.ts';
 import type { Hit } from '../shared/types.ts';
 import { cityOf } from '../shared/places.ts';
 import { won } from './format.ts';
@@ -45,21 +45,24 @@ export function useSimIndex(enabled:boolean){
   const {data}=useSimFeed(enabled,false);
   return useMemo(()=>lowest(data??[]),[data]);
 }
+/** 이 항공권 일정에 맞는 가장 싼 유심. 유심 자료가 없는 나라나 값이 확정되지 않은 표는 없어요. */
+export const planFor=(map:Map<string,Plan>,h:Hit)=>{
+  const trip=tripOf(h);
+  return trip && !h.priceIsFrom ? cheapest(map,trip) : undefined;
+};
 export function SimLine({h,budget,detail=false}:{h:Hit;budget?:number;detail?:boolean}){
-  const {map,go}=useContext(SimContext), trip=tripOf(h);
-  if(!trip || h.priceIsFrom)return null;
-  const plan=cheapest(map,trip);
-  if(!plan)return null;
-  const price=Math.round(h.price+plan.price), gap=price-(budget??0)*10000;
+  const {map,go}=useContext(SimContext), trip=tripOf(h), plan=planFor(map,h);
+  if(!trip || !plan)return null;
+  const gap=Math.round(h.price+plan.price)-(budget??0)*10000, why=caveat(plan);
   const open=()=>{
     track('sim_enter',{entry_point:detail?'detail':'city',country:trip.country,days:trip.days});
     go({...startSim(),...trip,mb:1024,exact:true,pickedMB:true,city:cityOf(h.to),step:'list',steps:1});
   };
   return <div className={detail?'sim-bridge sim-foot':'sim-bridge'}>
     <button type="button" onClick={open}>
-      <span>{detail?trip.country+' ':''}유심 최저가 +{won(plan.price)} ({trip.days}일 매일 1GB){warning(plan)&&<i aria-label="주의 사항 있음"/>}</span>
+      <span>{detail?trip.country+' ':''}유심 최저가 +{won(plan.price)} <small>{trip.days}일 매일 1GB</small>{why&&' '}{why&&<em>{why}</em>}</span>
       <b>{detail?'비교 보기':'›'}</b>
     </button>
-    {!detail && budget!==undefined && <p>1인 항공권+유심 <strong>{won(price)}</strong> · <span className={gap>0?'excess':''}>{gap>0?'예산 '+won(gap)+' 초과':'예산 안'}</span></p>}
+    {!detail && budget!==undefined && <p>항공권 {won(h.price)} · <span className={gap>0?'excess':'within'}>{gap>0?'유심 포함하면 예산 '+won(gap)+' 초과':'유심 포함 '+budget+'만원 안'}</span></p>}
   </div>;
 }

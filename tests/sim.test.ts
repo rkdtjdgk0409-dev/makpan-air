@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cheapest, day, terms, valid, lowest, recommendations, selectPlans, type Plan, markets } from '../shared/sim.ts';
+import { caveat, cheapest, day, warning, terms, valid, lowest, recommendations, selectPlans, type Plan, markets } from '../shared/sim.ts';
 import { roamingPrices, cappedPasses, requiredMB, type RoamChoice } from '../shared/roaming.ts';
 import { parsePlans } from '../server/sim.ts';
 const at=Date.now();
@@ -19,7 +19,10 @@ test('카드에는 정확한 1GB만, 비교는 최소 용량과 필수 조건 �
   assert.deepEqual(list.map(x=>x.price),[3300,4000]);
   assert.deepEqual(selectPlans(rows,{...need,filters:[0]}),[rows[3]]);
   assert.equal(recommendations(list).length,1);
-  assert.deepEqual(recommendations([{...plan,reviewed:false}]),[]);
+  // 조건을 다 확인하지 못한 상품도 가장 싸면 최저가 카드로 나오고, 균형과 안심에는 들지 않아요.
+  assert.deepEqual(recommendations([{...plan,reviewed:false}]).map(x=>x.label),['최저가']);
+  assert.match(recommendations([{...plan,reviewed:false}])[0].reason,/공개되지 않은/);
+  assert.deepEqual(recommendations([]),[]);
 });
 const need={country:'일본',days:4,mb:1024,total:false,filters:[],exact:false};
 const user:RoamChoice={people:1,carrier:'전체',share:false,custom:''};
@@ -93,4 +96,9 @@ test('환불과 24시간 상담 조건은 공식 페이지에서 확인한 판�
   const cheap={...plan,hotspot:true,network:'로컬망',price:3000};
   assert.deepEqual(recommendations([cheap,{...r,price:9000}]).map(x=>x.label),['최저가·균형','안심']);
   assert.deepEqual(recommendations([cheap,{...r,price:3100}]).map(x=>x.label),['최저가','균형·안심']);
+});
+test('유심 줄에 붙는 짧은 이유는 주의할 점이 있는 상품에만 나온다',()=>{
+  const all=[plan,{...plan,speed:128},{...plan,speed:384},{...plan,hotspot:false,speed:384},{...plan,mb:0,unlimited:true}];
+  assert.deepEqual(all.map(caveat),['소진 후 속도 미공개','소진 후 128kbps','','핫스팟 불가','']);
+  for(const x of all)assert.equal(!!caveat(x),!!warning(x));
 });

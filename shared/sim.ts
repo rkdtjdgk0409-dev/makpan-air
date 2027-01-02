@@ -36,6 +36,9 @@ export const warning = (x:Plan) => x.hotspot===false ? '핫스팟을 쓸 수 없
   x.total && !x.speed ? '총량 소진 후 차단·추가 요금 여부를 확인하세요.' :
   !x.unlimited && !x.speed ? '하루 제공량을 다 쓴 뒤의 속도가 공개되지 않았어요.' :
   !x.unlimited && x.speed!<=128 ? '제공량을 다 쓰면 '+x.speed+'kbps로 느려져요.' : '';
+/** 좁은 줄에 붙이는 짧은 이유. warning이 있을 때는 이것도 늘 있어요. */
+export const caveat = (x:Plan) => x.hotspot===false ? '핫스팟 불가' : x.unlimited || x.speed && x.speed>128 ? '' :
+  x.speed ? '소진 후 '+x.speed+'kbps' : '소진 후 속도 미공개';
 export const tripOf = (h:Hit) => {
   if (!h.ret || h.departFrom!==h.departTo || h.trip!=='round') return;
   const country = h.to==='HKG'?'홍콩':h.to==='MFM'?'마카오':place(h.to)?.also?.split(' ')[0];
@@ -66,7 +69,6 @@ export function selectPlans(plans:Plan[],{country,days,mb,total,exact,filters}:N
 }
 export function recommendations(list: Plan[]) {
   const eligible=list.filter(x=>x.reviewed);
-  if(!eligible.length)return [];
   const quality=(x:Plan)=>(x.hotspot?10:0)+(x.unlimited||Number(x.speed)>=256?10:0)+(x.network==='로컬망'?10:0);
   const trust=(x:Plan)=>(x.refund?.startsWith('발급 전 환불 가능')?10:0)+(x.support?.includes('24시간 고객센터')?10:0);
   const score=(x:Plan)=>50*list[0].price/x.price+quality(x)+trust(x);
@@ -77,7 +79,10 @@ export function recommendations(list: Plan[]) {
     if(same){same.label+='·'+label;if(label==='안심')same.reason+=' '+reason;}
     else if(x && !picks.some(p=>p.x.seller===x.seller))picks.push({x,label,reason});
   }
-  if(eligible[0].price===list[0].price)add(eligible[0],'최저가','같은 조건에서 총액이 가장 낮아요.');
+  // 가장 싼 상품은 조건을 다 확인하지 못했어도 늘 첫 카드로 보여 주고, 확인하지 못했다고 적어요.
+  const low=eligible[0]?.price===list[0]?.price?eligible[0]:list[0];
+  add(low,'최저가','같은 조건에서 총액이 가장 낮아요.'+(low&&!low.reviewed?' 핫스팟 등 공개되지 않은 조건이 있어요.':''));
+  if(!eligible.length)return picks;
   const best=[...eligible].sort((a,b)=>score(b)-score(a))[0];
   add(best,'균형','가격·조건·지원 합산 '+Math.round(score(best))+'점으로 가장 높아요.');
   add(eligible.find(x=>trust(x)===20),'안심','발급 전 환불이 되고 고객센터를 24시간 열어요.');

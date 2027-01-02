@@ -9,7 +9,7 @@ import { useMany } from './api.ts';
 import { budgetShortcuts, inBudget, pool } from './budget.ts';
 import { NO_FILTER } from './filter.ts';
 import { BY, byLabel, checked, dateLabel, keyFacts, leaveLabel, man, md, outdated, passengerLabel, pickDay, seenAt, together, won } from './format.ts';
-import { SimLine } from './SimBridge.tsx';
+import { planFor, SimContext, SimLine } from './SimBridge.tsx';
 import { priceNote } from './quotes.ts';
 import { Loosen } from './Loosen.tsx';
 import { eased, heroOf, raise, reach } from './reach.ts';
@@ -109,9 +109,9 @@ function Hero(p: Props & { info: Overview }) {
   const regular = (main: boolean) => <button className={main ? 'btn light wide' : 'btn clear wide'} disabled={busy} onClick={() => run({ to: '', bulkOnly: false, cheaperOnly: false }, undefined, { tab: 'normal' })}>일반 항공권 {got.normal}곳 보기</button>;
   return (
     <div className="live" aria-busy={busy}>
-      <h1>1인 {trip} <span className="tag">{budget}만원</span>{some ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `${got.normal}곳에 갈 수 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
+      <h1>{trip} 항공권 <span className="tag">{budget}만원</span>{some ? ' 안에' : '이면'}<br />{{ all: `${got.total}곳에 갈 수 있어요`, normal: `${got.normal}곳에 갈 수 있어요`, wait: '땡처리는 아직 없어요', low: '갈 수 있는 곳이 없어요' }[state]}</h1>
       <p className="lead">{{
-        all: `${dates} · ${passengerLabel(q)}`, normal: `${dates} · 일반 항공권 기준`,
+        all: `${dates} · 1인 항공권 값 기준, 유심은 별도`, normal: `${dates} · 1인 일반 항공권 값 기준, 유심은 별도`,
         wait: `${dates}에 떠나는 일반 항공권은 ${got.normal}곳 있어요.`, low: `1인당 ${man(low - budget * 10000)}을 올리면 ${together(q)} 갈 수 있어요`,
       }[state]}</p>
       {old && <p className="lead">{old}</p>}
@@ -142,7 +142,8 @@ export function SearchForm({ q, patch, open, run, action, place = 'home' }: Form
       </div>
       <div className="cells">
         <button onClick={() => open('dates')}><span>{q.dateMode === 'within' ? '이 기간 안에서' : q.trip === 'round' ? '가는 날과 오는 날' : '가는 날'}</span><b>{dateLabel(q)}</b></button>
-        <button onClick={() => open('people')}><span>인원</span><b>{passengerLabel(q)}</b></button>
+        {/* 첫 화면은 바로 위 단추에서 인원을 골라요. */}
+        {place !== 'home' && <button onClick={() => open('people')}><span>인원</span><b>{passengerLabel(q)}</b></button>}
       </div>
       {place !== 'pane' && <Flags q={q} patch={patch} leave={place === 'sheet'} />}
       <button className="btn wide" onClick={run}>{action ?? '항공권 검색'}</button>
@@ -200,7 +201,10 @@ function Board(p: Props & { info: Overview }) {
   const people = q.adult + q.child, sum = total && people > 1;
   const got = reach(info, budget);
   const local = got.abroad === 0 || (domestic && got.home > 0);
-  const options = inBudget(info.cities, budget).filter((c) => isKorea(c.low.to) === local);
+  // 유심까지 더한 값이 싼 도시부터. 유심 자료가 없는 도시는 항공권 값으로 같은 자리에 섞어요.
+  const { map } = useContext(SimContext);
+  const options = useMemo(() => inBudget(info.cities, budget).filter((c) => isKorea(c.low.to) === local)
+    .map((c) => ({ ...c, sim: planFor(map, c.low)?.price })).sort((a, b) => a.low.price + (a.sim ?? 0) - b.low.price - (b.sim ?? 0)), [info, budget, local, map]);
   const shown = options.slice(0, 4), overlap = got.bulk + got.normal - got.total;
   const view = newResults({ ...q, to: '' }, budget * 10000);
   const asks = budgetShortcuts(quickAsks(q, today), info, budget);
@@ -221,15 +225,16 @@ function Board(p: Props & { info: Overview }) {
             <option value="total">{people}명 합계</option><option value="one">1인 가격</option>
           </select> : <span>1인 가격</span>}
         </div>
-        <ul className="routes">{shown.map(({ city, low: h }) => {
+        <ul className="routes">{shown.map(({ city, low: h, sim }) => {
+          const one = Math.round(h.price + (sim ?? 0)), kind = isBulk(h) ? '땡처리' : '일반';
           const day = pickDay(h) ? md(h.depart) + '부터 출발' : md(h.depart) + (h.ret ? ' ~ ' + md(h.ret) : '');
           const detail = [...keyFacts(h, 1), priceNote(h)].filter(Boolean).join(' · ');
           return <li key={city}><button disabled={busy} onClick={() => run({ to: 'city:' + city })}>
             <Sticker city={city} size={54} now />
             <span className="itinerary"><b>{city}</b><span>{day}{h.direct !== undefined && (h.direct ? ' · 직항' : ' · 경유')}</span></span>
             <span className="time">{detail || h.airline}</span>
-            <span className="fare"><b>{won(h.price * (sum ? people : 1))}{h.priceIsFrom && '~'}</b>
-              <span>{people > 1 ? (sum ? '1인 ' : people + '명 ') + won(h.price * (sum ? 1 : people)) : isBulk(h) ? '땡처리' : '일반'}</span>
+            <span className="fare"><b>{won(one * (sum ? people : 1))}{h.priceIsFrom && '~'}</b>
+              <span>{sim === undefined ? '항공권만' : '항공권+유심'} · {people > 1 ? (sum ? '1인 ' : people + '명 ') + won(one * (sum ? 1 : people)) : kind}</span>
             </span>
             <Icon name="next" size={18} />
           </button><SimLine h={h} budget={budget} /></li>;
@@ -260,7 +265,7 @@ export function Home(p: Props) {
               <div role="status" aria-label="항공권을 찾고 있어요…"><div className="ghost title" /><div className="ghost line" /><div className="wall">{Array.from({ length: 6 }, (_, i) => <div className="ghost round" key={i} />)}</div></div>
             )}
           </div>
-          <details className="specific" open={p.wide || !!p.q.to}>
+          <details className="specific" open={!!p.q.to}>
             <summary>도시와 날짜로 직접 검색<Icon name="down" /></summary>
             <SearchForm {...p} run={search} />
           </details>
