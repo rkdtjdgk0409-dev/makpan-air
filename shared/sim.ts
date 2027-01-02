@@ -10,23 +10,27 @@ export const vendors = { d:'도시락eSIM', r:'로밍도깨비', p:'해외이심
 export type Vendor = keyof typeof vendors;
 export type Plan = {
   seller: Vendor; country: string; days: number; mb: number; price: number; url: string; at: number;
-  unlimited?: boolean; hotspot?: boolean; speed?: number; network?: string; carrier?: string;
+  total?: boolean; unlimited?: boolean; hotspot?: boolean; speed?: number; network?: string; carrier?: string;
   refund?: string; support?: string; reviews?: number; reviewed?: boolean;
 };
 export const day = 86400000;
 export const valid = (x: Plan, now = Date.now()) => {
+  if(!x || (x.total && x.unlimited) || !Number.isFinite(x.at))return false;
   const host = {d:'www.dosirakesim.com',r:'www.rokebi.com',p:'esim-pinda.com'}[x.seller];
   return !!host && typeof x.url==='string' && x.url.startsWith('https://'+host+'/') &&
     Number.isSafeInteger(x.price) && x.price>0 && x.price<=1000000 && Number.isInteger(x.days) && x.days>=1 && x.days<=90 &&
     Number.isInteger(x.mb) && (x.unlimited ? x.mb===0 : x.mb>=500 && x.mb<=51200) &&
     markets.some(m=>m[0]===x.country) && x.at<=now+300000 && now-x.at<2*day;
 };
-export const patterns = [['가볍게','지도·메신저',500],['보통','SNS·사진',1024],['많이','영상·핫스팟',2048]] as const;
-export const volume = (mb: number) => mb%1024 ? mb+'MB' : mb/1024+'GB';
-export const allowance = (x:Plan) => x.unlimited ? '고속 데이터 완전무제한' : '매일 '+volume(x.mb);
+// 0은 제한 없는 일일 상품만 뜻해요. 총량형은 전체 유효기간 동안 쓰는 데이터예요.
+export const dailyMB = [500,1024,2048,3072,4096,5120,6144,0];
+export const packMB = [1,2,3,5,7,10,12,15,20,30,40,50].map(gb=>gb*1024);
+export const volume = (mb: number) => !mb ? '무제한' : mb%1024 ? mb+'MB' : mb/1024+'GB';
+export const allowance = (x:Plan) => x.unlimited ? '완전무제한' : (x.total?'총 ':'매일 ')+volume(x.mb);
 export const warning = (x:Plan) => x.hotspot===false ? '핫스팟을 쓸 수 없어요.' :
+  x.total && !x.speed ? '총량 소진 후 차단·추가 요금 여부를 확인하세요.' :
   !x.unlimited && !x.speed ? '하루 제공량을 다 쓴 뒤의 속도가 공개되지 않았어요.' :
-  !x.unlimited && x.speed!<=128 ? '하루 제공량을 다 쓰면 '+x.speed+'kbps로 느려져요.' : '';
+  !x.unlimited && x.speed!<=128 ? '제공량을 다 쓰면 '+x.speed+'kbps로 느려져요.' : '';
 export const tripOf = (h:Hit) => {
   if (!h.ret || h.departFrom!==h.departTo || h.trip!=='round') return;
   const country = h.to==='HKG'?'홍콩':h.to==='MFM'?'마카오':place(h.to)?.also?.split(' ')[0];
@@ -36,15 +40,17 @@ export const tripOf = (h:Hit) => {
 export const simKey = (x:{country:string;days:number}) => x.country+'-'+x.days;
 export function lowest(plans:Plan[]) {
   const map = new Map<string,Plan>();
-  for(const p of plans) if(p.mb===1024 && p.price<(map.get(simKey(p))?.price??Infinity)) map.set(simKey(p),p);
+  for(const p of plans) if(!p.total && p.mb===1024 && p.price<(map.get(simKey(p))?.price??Infinity)) map.set(simKey(p),p);
   return map;
 }
 export const choices = ['핫스팟 필수','완전무제한만','로컬망만','발급 전 환불만'];
-export function selectPlans(plans:Plan[],country:string,days:number,level:number,filters:number[]) {
-  const min=patterns[level][2];
-  return plans.filter(x=>x.country===country && x.days===days && (x.mb>=min || x.unlimited) &&
+export type Need = {country:string; days:number; mb:number; total:boolean; exact:boolean; filters:number[]};
+export function selectPlans(plans:Plan[],{country,days,mb,total,exact,filters}:Need) {
+  return plans.filter(x=>x.country===country && !!x.total===total &&
+    (total ? x.days>=days : x.days===days) &&
+    (!mb ? x.unlimited : exact ? x.mb===mb : x.mb>=mb || x.unlimited) &&
     filters.every(i=>[x.hotspot,x.unlimited,x.network==='로컬망',x.refund?.startsWith('발급 전 환불 가능')][i]))
-    .sort((a,b)=>a.price-b.price || a.seller.localeCompare(b.seller));
+    .sort((a,b)=>a.price-b.price || a.seller.localeCompare(b.seller) || b.days-a.days);
 }
 export function recommendations(list: Plan[]) {
   const eligible=list.filter(x=>x.reviewed);

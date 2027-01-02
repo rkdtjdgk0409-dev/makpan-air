@@ -12,8 +12,8 @@ import { Icon, Sticker } from './Sticker.tsx';
 import type { ResultsView } from './view.ts';
 
 /** 저장한 조건과 표에서 지난번에 본 뒤로 달라진 것. 첫 화면을 그리는 일이 먼저라서 ready일 때부터 세요. */
-export function useNews(picks: Kept[], conds: Cond[], today: string, ready: boolean) {
-  const lists = useMany('search', ready ? conds.map((c) => c.view.q) : []), now = useApi('deals', picks.map((p) => p.id)).data;
+export function useNews(picks: Kept[], conds: Cond[], today: string, ready: boolean, enabled = true) {
+  const lists = useMany('search', enabled && ready ? conds.map((c) => c.view.q) : []), now = useApi('deals', picks.map((p) => p.id), enabled).data;
   return useMemo(() => {
     const none: News = { fresh: [], down: [], up: [], gone: [] };
     const of = conds.map((c, i) => {

@@ -9,3 +9,6 @@
 /esim-index.json
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=300
+/esim-total.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300

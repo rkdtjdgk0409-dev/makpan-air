@@ -137,17 +137,17 @@ function askOnce<K extends keyof Api>(key: string, path: K, ask: Ask<K>) {
 }
 
 /** 한 번 받은 조건은 바로 보여 주고, 5분이 지났으면 뒤에서 새로 받아요. 그래서 뒤로 가면 보던 목록이 바로 떠요. */
-export function useApi<K extends keyof Api>(path: K, ask: Ask<K>) {
+export function useApi<K extends keyof Api>(path: K, ask: Ask<K>, enabled = true) {
   const key = `${path}?${params(ask)}`;
   const [, redraw] = useState(0);
   const [failed, setFailed] = useState('');
   const kept = cache.get(key), old = !fresh(key);
   useEffect(() => {
-    if (!old || failed === key) return;
+    if (!enabled || !old || failed === key) return;
     let on = true;
     askOnce(key, path, ask).then(() => { if (on) redraw((n) => n + 1); }, () => { if (on) setFailed(key); });
     return () => { on = false; };
-  }, [key, failed, old]);
+  }, [key, failed, old, enabled]);
   const revision = useSyncExternalStore(quotes.subscribe, quotes.snapshot);
   const data = useMemo(() => {
     const raw = kept?.data as Api[K] | undefined;

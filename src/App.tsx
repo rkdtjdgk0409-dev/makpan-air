@@ -40,7 +40,7 @@ function opened(me?: Me): PageView {
   const today = todayKST(), p = new URLSearchParams(location.search), list = fromUrl(p, today), id = p.get('deal'), compare = compareFrom(p, today);
   const feature = openedAs(p.get('open'), { ...plainQuery(today), ...me?.q }, me?.budget);
   entering(compare?.ask ? 'ask' : compare?.pick ? 'reply' : compare || id || list ? 'link' : p.get('open') ? 'feature' : 'home');
-  if (p.get('open') === 'esim') return startSim();
+  if (p.get('open') === 'esim') return {...startSim(),direct:true};
   if (compare) return compare;
   if (id) return { name: 'shared', id, list: list ?? newResults(plainQuery(today)) };
   return list ?? (feature === 'picks' ? { name: 'picks' } : feature) ?? { name: 'home' };
@@ -51,7 +51,9 @@ const useWide = () => useSyncExternalStore((say) => { const m = matchMedia(WIDE)
 export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me; picks: Kept[]; conds: Cond[]; last?: string }) {
   const today = todayKST(), wide = useWide();
   const { page: top, sheets, depth, canPop, push, pop, patchPage, patchAll } = useStack<PageView | SheetView>(() => opened(me), isSheet);
-  const simIndex = useSimIndex();
+  // 유심·로밍으로 바로 들어오면 항공권 전체 파일은 항공권 화면을 열 때 받아요.
+  const flights = top.name !== 'sim';
+  const simIndex = useSimIndex(flights);
   const page = top as PageView, list = page.name === 'results' ? page : page.name === 'shared' ? page.list : undefined;
   useEffect(() => onSend((m) => push({ name: 'send', ...m })), [push]);
   const [q, setQ] = useState<Query>(() => list?.q ?? (page.name === 'compare' ? page.q : { ...plainQuery(today), ...me?.q }));
@@ -95,11 +97,11 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
   };
 
   // 조건을 바꾸는 동안에는 앞에서 본 결과를 흐리게 남겨 두어서 화면이 깜빡이지 않아요.
-  const overview = useApi('overview', { ...q, to: '' }), before = useRef<Overview>();
+  const overview = useApi('overview', { ...q, to: '' }, flights), before = useRef<Overview>();
   if (overview.data) before.current = overview.data;
   const info = overview.failed ? undefined : overview.data ?? before.current;
   const range = priceRange(info ? pool(info) : [], picked), budget = picked ?? (info ? startBudget(info) : 0), regular = info?.regular ?? [];
-  const news = useNews(picks, conds, today, !!info);
+  const news = useNews(picks, conds, today, !!info, flights);
 
   // 결과 화면의 조건과 예산은 첫 화면으로 돌아가도 이어져요. 도착지만 검색 칸에서 고른 대로 둬요.
   const asked = page.name === 'results' ? String(toParams(page.q)) : '', cap = page.name === 'results' ? page.filter.maxPrice / 10000 : 0;
@@ -133,7 +135,7 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
     root.classList.toggle('lock', locked);
   }, [locked]);
   useEffect(() => {
-    const about = page.name === 'results' ? `${toLabel(page.q.to)} 항공권` : page.name === 'detail' ? `${cityOf(page.hit.to)} 항공권` : { sim: '유심 비교', home: '', picks: '저장', shared: '항공권', compare: '표 비교' }[page.name];
+    const about = page.name === 'results' ? `${toLabel(page.q.to)} 항공권` : page.name === 'detail' ? `${cityOf(page.hit.to)} 항공권` : { sim: '유심·로밍 비교', home: '', picks: '저장', shared: '항공권', compare: '표 비교' }[page.name];
     document.title = about ? `${about} | 막판항공권` : TITLE;
     // 공유받은 표는 받은 주소를 그대로 둬요. 주소를 바꿀 수 없는 곳에서 열려도 화면은 그대로 움직여요.
     const url = page.name === 'sim' ? '?open=esim' : page.name === 'results' ? toUrl(page) : page.name === 'detail' ? dealUrl(page.hit, page.q, page.cap) : page.name === 'compare' ? compareUrl(page) : page.name === 'shared' ? undefined : location.pathname;
@@ -168,14 +170,17 @@ export function App({ me, picks: keptPicks, conds: keptConds, last }: { me?: Me;
       )}
       {(page.name === 'home' || page.name === 'sim') && <nav className="mode-nav" aria-label="비교 메뉴">
         <button aria-pressed={page.name==='home'} onClick={()=>{
-          if(page.name==='sim')page.steps?pop(page.steps):patchPage({name:'home'},true);
+          if(page.name!=='sim')return;
+          const home=()=>patchPage({name:'home'},true);
+          if(!page.steps)home();
+          else pop(page.steps,page.direct?home:undefined);
         }}>항공권</button>
         <button aria-pressed={page.name==='sim'} onClick={()=>{
           if(page.name==='home'){track('sim_enter',{entry_point:'tab'});push({...startSim(),steps:1});}
-        }}>유심 비교</button>
+        }}>유심·로밍 비교</button>
       </nav>}
-      {page.name==='sim' && <Suspense fallback={<main className="sim" role="status">유심 비교를 열고 있어요…</main>}>
-        <SimPage v={page} push={push} patch={patchPage} back={()=>pop()} />
+      {page.name==='sim' && <Suspense fallback={<main className="sim" role="status">유심·로밍 비교를 열고 있어요…</main>}>
+        <SimPage v={page} push={push} patch={patchPage} back={then=>pop(1,then)} />
       </Suspense>}
       {page.name === 'home' && (
         <Home {...form} wide={wide} info={info} busy={!overview.data} failed={overview.failed} retry={overview.retry} budget={budget} range={range} setBudget={setBudget}

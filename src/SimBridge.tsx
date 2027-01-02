@@ -1,18 +1,20 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { lowest, simKey, tripOf, valid, warning, type Plan } from '../shared/sim.ts';
+import { lowest, simKey, tripOf, valid, warning, type Plan, type Need } from '../shared/sim.ts';
 import type { Hit } from '../shared/types.ts';
 import { cityOf } from '../shared/places.ts';
 import { won } from './format.ts';
 import { track } from './toss.ts';
+import type { RoamChoice } from '../shared/roaming.ts';
 
-export type SimView = {
-  name:'sim'; step:'pick'|'list'|'product'|'naver'|'roaming'; country:string; days:number; level:number;
-  city?:string; item?:string; filters:number[]; order:string; steps:number;
+export type SimView = Need & RoamChoice & {
+  name:'sim'; step:'pick'|'list'|'product'|'naver';
+  city?:string; item?:string; order:string; steps:number; pickedMB?:boolean; direct?:boolean; fromForm?:boolean;
 };
-export const startSim = ():SimView=>({name:'sim',step:'pick',country:'일본',days:4,level:1,filters:[],order:'price',steps:0});
+export const startSim = ():SimView=>({name:'sim',step:'pick',country:'일본',days:4,mb:2048,total:false,exact:false,carrier:'전체',people:1,share:false,custom:'',filters:[],order:'price',steps:0});
 export const SimContext=createContext<{map:Map<string,Plan>;go:(page:SimView)=>void}>({map:new Map(),go:()=>{}});
-export function useSimFeed(enabled:boolean,full:boolean){
-  const [data,set]=useState<Plan[]>(),[error,fail]=useState(false),[turn,retry]=useState(0);
+export function useSimFeed(enabled:boolean,full:boolean,total=false){
+  const path=full?(total?'esim-total.json':'esim.json'):'esim-index.json';
+  const [result,set]=useState<{path:string;rows:Plan[]}>(),[error,fail]=useState(false),[turn,retry]=useState(0);
   useEffect(()=>{
     if(!enabled)return;
     let abort=new AbortController();
@@ -23,11 +25,11 @@ export function useSimFeed(enabled:boolean,full:boolean){
       const timer=setTimeout(()=>abort.abort(),20000);
       try{
         const base=import.meta.env.MODE==='web'?'/':__SITE__;
-        const res=await fetch(base+(full?'esim.json':'esim-index.json'),{signal:abort.signal});
+        const res=await fetch(base+path,{signal:abort.signal});
         if(!res.ok)throw Error();
-        const now=Date.now(), rows:Plan[]=(await res.json()).filter((x:Plan)=>valid(x,now));
+        const now=Date.now(), rows:Plan[]=(await res.json()).filter((x:Plan)=>valid(x,now)&&!!x.total===total);
         if(!rows.length)throw Error();
-        if(!gone){set(rows);fail(false);last=now;}
+        if(!gone){set({path,rows});fail(false);last=now;}
       }catch{if(!gone){fail(true);set(undefined);}}
       finally{clearTimeout(timer);busy=false;}
     }
@@ -36,11 +38,11 @@ export function useSimFeed(enabled:boolean,full:boolean){
     const delay=setTimeout(load,full?0:180), tick=setInterval(visible,300000);
     document.addEventListener('visibilitychange',visible);
     return ()=>{gone=true;abort.abort();clearTimeout(delay);clearInterval(tick);document.removeEventListener('visibilitychange',visible);};
-  },[enabled,full,turn]);
-  return {data,error,reload:()=>{fail(false);retry(v=>v+1);}};
+  },[enabled,full,turn,path,total]);
+  return {data:result?.path===path?result.rows:undefined,error,reload:()=>{fail(false);retry(v=>v+1);}};
 }
-export function useSimIndex(){
-  const {data}=useSimFeed(true,false);
+export function useSimIndex(enabled:boolean){
+  const {data}=useSimFeed(enabled,false);
   return useMemo(()=>lowest(data??[]),[data]);
 }
 export function SimLine({h,budget,detail=false}:{h:Hit;budget?:number;detail?:boolean}){
@@ -51,7 +53,7 @@ export function SimLine({h,budget,detail=false}:{h:Hit;budget?:number;detail?:bo
   const price=Math.round(h.price+plan.price), gap=price-(budget??0)*10000;
   const open=()=>{
     track('sim_enter',{entry_point:detail?'detail':'city',country:trip.country,days:trip.days});
-    go({...startSim(),...trip,city:cityOf(h.to),step:'list',steps:1});
+    go({...startSim(),...trip,mb:1024,exact:true,pickedMB:true,city:cityOf(h.to),step:'list',steps:1});
   };
   return <div className={detail?'sim-bridge sim-foot':'sim-bridge'}>
     <button type="button" onClick={open}>
